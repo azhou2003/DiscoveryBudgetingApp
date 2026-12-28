@@ -482,13 +482,13 @@ export default function Page() {
             <h1>
               {view
                 ? titles[view]
-                : budgetView === "Year analysis"
+                : budgetView === "Budget Wrapped"
                   ? `${p.year} in review`
                   : month === -1
                     ? `${year} overview`
                     : `${months[m]} ${p.year}`}
             </h1>
-            {view === 0 && budgetView !== "Year analysis" && (
+            {view === 0 && budgetView !== "Budget Wrapped" && (
               <PeriodPicker
                 {...{ month, year, today }}
                 select={(i) => {
@@ -505,7 +505,7 @@ export default function Page() {
                 role="group"
                 aria-label="Budget view"
               >
-                {["Plan", "Actuals", "Year analysis"].map((label) => (
+                {["Plan", "Actuals", "Budget Wrapped"].map((label) => (
                   <button
                     key={label}
                     aria-pressed={budgetView === label}
@@ -545,7 +545,7 @@ export default function Page() {
               {...props}
               plans={book}
               contributions={contributions}
-              annual={budgetView === "Year analysis"}
+              annual={budgetView === "Budget Wrapped"}
               openMonth={(i) => {
                 select(i);
                 setBudgetView("Actuals");

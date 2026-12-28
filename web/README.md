@@ -17,7 +17,7 @@ The plan stores inputs and overrides; it does not store derived totals. Actuals 
 
 ## Savings goals
 
-Both the start and end months count. Monthly goals compare each month separately. Deadline goals add up contributions through the selected month and stop at the deadline. Budget → Year analysis uses the same rules through December or the goal's end month, whichever comes first.
+Both the start and end months count. Monthly goals compare each month separately. Deadline goals add up contributions through the selected month and stop at the deadline. Budget → Budget Wrapped uses the same rules through December or the goal's end month, whichever comes first.
 
 Each new goal is saved in its starting year. It appears automatically in later plans through its end year. Editing or removing it affects the whole period. Choose any saved year in the year picker to review or correct earlier contributions. Progress uses actuals where entered and planned amounts otherwise. Years without a saved plan contribute zero.
 
