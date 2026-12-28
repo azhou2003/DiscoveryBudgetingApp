@@ -383,7 +383,7 @@ export default function Page() {
             ) : null}
             <a
               className="github-link"
-              href="https://github.com/azhou2003/DiscoveryBudgetingApp"
+              href="https://github.com/azhou2003/discovery-budgeting-app"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub repository (opens in a new tab)"
