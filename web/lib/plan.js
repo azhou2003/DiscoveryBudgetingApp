@@ -310,8 +310,10 @@ export function copyYear(plan, year) {
   const next = structuredClone(plan);
   next.year = year;
   for (const entry of [next, ...(next.removed ?? [])]) {
+    // Goals with explicit periods stay in their original plan.
     entry.goals = entry.goals.filter(
-      (g) => !g.deadline || Number(g.deadline.slice(0, 4)) >= year,
+      (g) =>
+        !g.startMonth && (!g.deadline || Number(g.deadline.slice(0, 4)) >= year),
     );
   }
   delete next.spends;

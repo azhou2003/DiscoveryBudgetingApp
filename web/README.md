@@ -15,6 +15,14 @@ This directory contains the Next.js app that runs Discovery's budgeting workspac
 
 The plan stores inputs and overrides; it does not store derived totals. Actuals are separate from the plan and feed reports and goals. Income stays staged until explicitly confirmed, and retirement scenarios do not change the budget.
 
+## Savings goals
+
+Both the start and end months count. Monthly goals compare each month separately. Deadline goals add up contributions through the selected month and stop at the deadline. Budget → Year analysis uses the same rules through December or the goal's end month, whichever comes first.
+
+Each new goal is saved in its starting year. It appears automatically in later plans through its end year. Editing or removing it affects the whole period. Choose any saved year in the year picker to review or correct earlier contributions. Progress uses actuals where entered and planned amounts otherwise. Years without a saved plan contribute zero.
+
+Older goals without a start month retain their original yearly behavior: they begin in January, and recurring goals run through December. Editing and saving one gives it an explicit period.
+
 ## CSV v1
 
 `settings.spends` optionally contains one-time purchases: `{month, name, amount}` with zero-based month and positive USD. They appear once as actual unplanned spending. Categories and subcategories may carry a separate `split: {base, changes}` with percentages (0–100), `"auto"` for equal sharing of the remainder, or `false` for no allocation. Shares add to fixed budgets. Older `unit: "surplus"` settings are converted when opened. Calculated dollar shares are not persisted.
@@ -28,7 +36,7 @@ UTF-8, comma-delimited, header `version,year,record,data`. All four fields requi
 - `settings` once: salary (annual USD), state code, city selection, filing status, rates array (federal/state/local percentage points, null for automatic or unavailable).
 - `category` one record per active category: unique name, kind, base allocation, changes, items (nested subcategories). Category and subcategory allocation objects contain amount (USD or null for blank), freq, pre (pre-tax), payroll (deducted from paycheck), fica (payroll tax exempt if pre-tax), deductible (confirmed monthly USD for direct contributions). Changes map zero-based month numbers to full replacement allocations. Missing keys inherit; zero is explicit.
 - `settings.removed` optionally stores an array of `{category, goals}` entries. `category.removed` optionally stores removed subcategories. These use the same schemas as active entries. A year needs at least one active or removed category.
-- `goal` zero or more: name, category name, optional subcategory name, target USD, deadline (`YYYY-MM-DD` or empty for recurring). Legacy `YYYY-MM` deadlines use the last day of the month. Goals count the full deadline month and use monthly actuals where entered. Removed subcategories pause tracking until restored.
+- `goal` zero or more: name, category name, optional subcategory name, target USD, `startMonth` (`YYYY-MM` in the owning plan year), and `deadline` (`YYYY-MM` or empty for recurring). Recurring goals also have an `endMonth` (`YYYY-MM`). Imports accept legacy `YYYY-MM-DD` deadlines and use the full month.
 - `retirement` once: age and end in years, balance USD, contribution monthly USD or null for linked budget, growth/inflation/withdraw annual percentage points.
 
 Subcategory allocations may include `unit` (`dollars` by default, including older backups). For monthly or annual payroll deductions, `unit: "percent"` makes `amount` a percentage of gross pay (0–100). Annual percentages are allocated by each month's share of gross pay. Annual dollar deductions use equal monthly installments.

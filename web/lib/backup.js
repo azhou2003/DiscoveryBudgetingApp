@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { z } from "zod";
 import { states, moveHsa } from "./plan.js";
+import { monthPattern } from "./goals.js";
 
 const amount = z.number().min(0).max(1e12);
 const rate = amount.max(100);
@@ -74,16 +75,21 @@ const category = allocation(categoryValue)
     );
     return new Set(names).size === names.length;
   }, "Subcategory names must be unique, including removed items.");
-const goal = z.strictObject({
-  name,
-  subcategory: name.optional(),
-  target: amount,
-  deadline: z.union([
-    z.iso.date(),
-    z.string().regex(/^(\d{4}-(0[1-9]|1[0-2]))?$/),
-  ]),
-  category: name,
-});
+const goal = z
+  .strictObject({
+    name,
+    subcategory: name.optional(),
+    target: amount,
+    deadline: z.union([z.iso.date(), z.string().regex(monthPattern), z.literal("")]),
+    category: name,
+    startMonth: z.string().regex(monthPattern).optional(),
+    endMonth: z.string().regex(monthPattern).optional(),
+  })
+  .refine((g) => {
+    if (!g.startMonth) return !g.endMonth;
+    if (g.deadline) return !g.endMonth && g.deadline.slice(0, 7) >= g.startMonth;
+    return !!g.endMonth && g.endMonth >= g.startMonth;
+  }, "Invalid goal period.");
 const schemas = {
   settings: z.strictObject({
     salary: item,
@@ -212,6 +218,17 @@ export function decode(text) {
       ...(p.removed ?? []),
     ]) {
       const items = [...category.items, ...(category.removed ?? [])];
+      if (
+        goals.some(
+          (g) =>
+            g.startMonth &&
+            (+g.startMonth.slice(0, 4) !== p.year ||
+              (g.endMonth ?? g.deadline) > "2199-12-31"),
+        )
+      )
+        throw Error(
+          `${p.year}: goal period must start in its plan year and end by 2199.`,
+        );
       if (
         goals.some(
           (g) => g.subcategory && !items.some((s) => s.name === g.subcategory),
