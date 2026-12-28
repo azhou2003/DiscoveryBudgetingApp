@@ -236,6 +236,77 @@ nav {
   margin-bottom: 28px;
   flex-wrap: wrap;
 }
+.resource-intro {
+  max-width: 60ch;
+  margin-bottom: 24px;
+  color: #48685f;
+  font-size: 17px;
+}
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.panel.resource-card {
+  margin: 0;
+  padding: 20px;
+  justify-content: space-between;
+}
+.resource-copy {
+  display: grid;
+  gap: 12px;
+}
+.resource-copy .eyebrow {
+  color: var(--green);
+}
+.resource-copy h2 {
+  font-size: 28px;
+}
+.resource-link,
+.resource-video a {
+  color: var(--green);
+  justify-self: start;
+  text-underline-offset: 0.2em;
+}
+.resource-link {
+  gap: 5px;
+  font-weight: 700;
+}
+.resource-link svg {
+  width: 16px;
+  height: 16px;
+}
+.resource-video {
+  min-width: 0;
+  font-size: 13px;
+}
+.resource-video iframe {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+}
+@media (max-width: 880px) {
+  .resource-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel.resource-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    max-width: none;
+    align-items: start;
+  }
+}
+@media (max-width: 600px) {
+  .panel.resource-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+}
 .period {
   position: relative;
   display: grid;
@@ -316,15 +387,13 @@ nav {
 }
 .wizard,
 .panel,
-dialog[open],
-.forecast {
+dialog[open] {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 .panel,
-dialog,
-.forecast {
+dialog {
   background: #fffef9;
   border: 1px solid var(--line);
   padding: 28px;
@@ -334,14 +403,10 @@ dialog,
   margin: auto;
 }
 .grid,
-.split,
 .balance {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-}
-.split .panel {
-  margin: 0;
 }
 .block {
   overflow-wrap: anywhere;
@@ -357,20 +422,15 @@ dialog,
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
-.balance,
-.forecast {
+.balance {
   background: var(--ink);
   color: var(--paper);
   border-radius: 22px;
   padding: clamp(22px, 4vw, 44px);
-}
-.balance {
   align-items: center;
   gap: 30px;
 }
-.balance span,
-.forecast span,
-.forecast small {
+.balance span {
   color: #dcebdd;
 }
 .balance .between {
@@ -380,19 +440,6 @@ dialog,
   font-size: clamp(46px, 6vw, 72px);
   color: var(--gold);
   overflow-wrap: anywhere;
-}
-.forecast .big {
-  font-size: clamp(36px, 4.5vw, 54px);
-}
-.forecast svg {
-  width: 100%;
-  height: auto;
-}
-.forecast h3 {
-  font:
-    32px Georgia,
-    serif;
-  color: var(--gold);
 }
 progress {
   width: 100%;
@@ -729,9 +776,6 @@ summary,
   .hero button,
   nav button {
     padding: 10px;
-  }
-  .split {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 780px) {

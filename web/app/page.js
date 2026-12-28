@@ -25,14 +25,15 @@ import {
 } from "../lib/plan";
 import { decode, encode } from "../lib/backup";
 import { Modal, Income, IncomeReview, Goals } from "./_components/controls";
-import { Budget, Retirement } from "./_components/dashboard";
+import { Budget } from "./_components/dashboard";
 import Actuals from "./_components/actuals";
 import Choice from "./_components/choice";
+import Resources from "./_components/resources";
 import Scenery from "./_components/scenery";
 
 const storageKey = "discovery-v1";
-const views = ["Budget", "Income", "Goals", "Retirement"];
-const titles = ["", "Income & taxes", "Savings goals", "Retirement outlook"];
+const views = ["Budget", "Income", "Goals", "Resources"];
+const titles = ["", "Income & taxes", "Savings goals", "Resources"];
 const steps = ["Income & taxes", "Monthly budget", "Savings goals"];
 function PeriodPicker({ month, select, year, annual, today }) {
   const [expanded, expand] = useState(false);
@@ -555,7 +556,7 @@ export default function Page() {
           ) : view === 0 ? (
             <Budget {...props} annual={month === -1} setMonth={select} />
           ) : view === 3 ? (
-            <Retirement {...props} />
+            <Resources />
           ) : (
             <section key={`${year}-${view}`} className="panel">
               {view === 1 ? (
