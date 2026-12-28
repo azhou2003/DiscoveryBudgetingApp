@@ -18,7 +18,7 @@ import {
 import { encode, decode } from "../lib/backup.js";
 
 test("budget shares separate pre-tax, payroll and direct post-tax retirement contributions", () => {
-  const p = create(2027);
+  const p = create(2028);
   p.salary.base.amount = 120000;
   p.rates = [0, 0, 0];
   const items = p.cats[4].items;
@@ -121,7 +121,11 @@ test("only the final 5% fits when the 401(k) limit is reached in December", () =
   assert.equal(bases[0], 95500);
   assert.equal(bases[3], 120000);
   assert.equal(items[0].base.amount, 20);
-  assert.equal(calculate(copyYear(p, 2027)).rows[11].payroll, 2000);
+  const next = copyYear(p, 2027);
+  const nextItems = next.cats[4].items;
+  nextItems[0] = update(nextItems[0], 0, 0, { amount: 40 });
+  assert.equal(calculate(next).rows[11].payroll, 1500);
+  assert.equal(calculate(copyYear(p, 2028)).rows[11].payroll, 2000);
 });
 
 test("traditional and Roth share employee limits; HSA and IRA stop independently", () => {
@@ -148,6 +152,41 @@ test("traditional and Roth share employee limits; HSA and IRA stop independently
     ira: 8600,
     hsa: 9250,
   });
+});
+
+test("2027 caps use the plan year, age at year-end, and HSA coverage", () => {
+  const p = create(2027);
+  assert.deepEqual(calculate(p).limits, { "401k": 25500, ira: 7500, hsa: 4500 });
+  for (const [age, limit401k, hsa] of [
+    [49, 25500, 8500],
+    [50, 34000, 8500],
+    [54, 34000, 8500],
+    [55, 34000, 9500],
+    [59, 34000, 9500],
+    [60, 37250, 9500],
+    [63, 37250, 9500],
+    [64, 34000, 9500],
+  ]) {
+    p.limits = { age, family: true, otherHsa: 500 };
+    assert.deepEqual(calculate(p).limits, {
+      "401k": limit401k,
+      ira: age < 50 ? 7500 : 8600,
+      hsa,
+    });
+  }
+  assert.equal(calculate(copyYear(p, 2028)).limits, null);
+});
+
+test("2027 employer match uses the combined cap without counting catch-up deferrals", () => {
+  const p = create(2027);
+  p.salary.base.amount = 240000;
+  p.limits = { age: 60 };
+  p.cats[4].items[0].base.amount = 5000;
+  p.retire.matchRate = 200;
+  p.retire.matchUpTo = 100;
+  const calc = calculate(p);
+  assert.equal(sum(calc.rows, (row) => row.payroll), 37250);
+  assert.equal(employerMatch(calc, p.retire), 75000 - 25500);
 });
 
 test("match applies per month to capped 401(k) deferrals only and stays out of pay", () => {
