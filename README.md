@@ -1,2 +1,3 @@
-# DiscoveryBudgetingApp
-As a college student, the initial idea was to see how much I'm spending on groceries/food per week and potentially comparing it to census data.
+# Discovery
+
+The original Python/PyQt budgeting prototype is preserved in [`legacy/`](legacy/README.md). Its documentation and entry point are in that directory.
