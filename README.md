@@ -1,6 +1,8 @@
 # Discovery
 
-Discovery is a local-first budgeting app. It estimates take-home pay, helps you build a monthly budget, and lets you compare actual spending with your plan. An annual review shows how your spending and savings added up over the year.
+Discovery is an open-source budgeting app. It estimates take-home pay, helps you build a monthly budget, and lets you compare actual spending with your plan. An annual review shows how your spending and savings added up over the year.
+
+No data is saved server side.
 
 ## Tech stack
 
