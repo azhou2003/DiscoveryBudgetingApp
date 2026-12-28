@@ -284,10 +284,7 @@ export default function Page() {
   }
   function navigate(i) {
     if (i === view) return;
-    leave(() => {
-      if (i !== 0 && month === -1) select(today.getMonth());
-      show(i);
-    });
+    leave(() => show(i));
   }
   async function load(e) {
     const csv = e.target.files[0];
@@ -304,6 +301,7 @@ export default function Page() {
     }
   }
   const props = { p, change, calc, m };
+  const goalProps = { p, change, calc, today, onDirty: setGoalDraft };
   const upload = (
     <button className="outline" onClick={() => file.current.click()}>
       <Upload />
@@ -408,8 +406,8 @@ export default function Page() {
           {step === 0 && book[year] && (
             <p className="block">
               Copied yearly defaults from {book[p.year - 1]?.year ?? year}.
-              Review your income and manual rates. Monthly overrides stay in the
-              original plan.
+              Review your salary, payroll deductions, and tax settings. Monthly
+              overrides stay in the original plan.
             </p>
           )}
           {step === 0 ? (
@@ -417,7 +415,7 @@ export default function Page() {
           ) : step === 1 ? (
             <Budget {...props} setup />
           ) : (
-            <Goals {...props} onDirty={setGoalDraft} />
+            <Goals {...goalProps} />
           )}
           {step === 2 && goalDraft && (
             <p className="muted">
@@ -453,7 +451,9 @@ export default function Page() {
           </div>
         </main>
       ) : (
-        <main className="shell workspace">
+        <main
+          className={`shell workspace${view === 1 || view === 2 ? " form-workspace" : ""}`}
+        >
           {rollover && (
             <div className="between block">
               <span>Ready for {current}?</span>
@@ -476,16 +476,13 @@ export default function Page() {
                     ? `${year} overview`
                     : `${months[m]} ${p.year}`}
             </h1>
-            {view !== 3 && (view !== 0 || budgetView !== "Year analysis") && (
+            {view === 0 && budgetView !== "Year analysis" && (
               <PeriodPicker
                 {...{ month, year, today }}
                 select={(i) => {
-                  if (i !== month) {
-                    if (view === 2) select(i);
-                    else leave(() => select(i));
-                  }
+                  if (i !== month) leave(() => select(i));
                 }}
-                annual={view === 0 && budgetView === "Plan"}
+                annual={budgetView === "Plan"}
               />
             )}
           </div>
@@ -547,16 +544,12 @@ export default function Page() {
           ) : view === 3 ? (
             <Retirement {...props} />
           ) : (
-            <section
-              key={`${year}-${view === 2 ? "goals" : m}`}
-              className="panel"
-            >
+            <section key={`${year}-${view}`} className="panel">
               {view === 1 ? (
                 <>
                   <Income
                     p={incomePlan}
                     calc={incomeCalc}
-                    m={m}
                     change={(patch) =>
                       stageIncome((previous) => ({ ...previous, ...patch }))
                     }
@@ -575,7 +568,7 @@ export default function Page() {
                   )}
                 </>
               ) : (
-                <Goals key={goalKey} {...props} onDirty={setGoalDraft} />
+                <Goals key={goalKey} {...goalProps} />
               )}
             </section>
           )}

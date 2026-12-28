@@ -138,12 +138,12 @@ export function Num({
   );
 }
 const monthOptions = Object.fromEntries(months.entries());
-export function Scope({ range, setRange, compact = false }) {
+export function Scope({ range, setRange, compact = false, label }) {
   const [a, b] = range;
   return (
     <div className={compact ? "grid edit-period" : "grid block"}>
       <Choice
-        label={compact ? "Applies to" : "Apply changes to"}
+        label={label ?? (compact ? "Applies to" : "Apply changes to")}
         value={a}
         options={{ "-1": "Yearly default", ...monthOptions }}
         onChange={(v) => setRange([+v, +v])}
@@ -229,8 +229,8 @@ export function LimitNotice({
   if (!calc.limits)
     return accounts.length ? (
       <p className="muted">
-        Annual contribution limits unavailable for this year. Contributions are
-        uncapped.
+        Contribution limits are unavailable for this plan year. This estimate
+        does not cap contributions.
       </p>
     ) : null;
   return accounts.map((key) => {
@@ -253,7 +253,8 @@ export function LimitNotice({
         </b>
         <br />
         {months[first]} adjusted to {money(amounts[first])}.
-        {first < 11 && " No further contributions this year."}
+        {first < 11 &&
+          " Later contributions in this plan year are capped at $0."}
         {month >= 0 &&
           month !== first &&
           ` ${months[month]}: ${money(amounts[month])}.`}
@@ -301,14 +302,18 @@ export function IncomeReview({ before, after, draft, year, confirm, cancel }) {
 }
 export function Income({ p, change, calc, m, setup = false }) {
   const [payrollHelp, setPayrollHelp] = useState(false);
-  const [range, setRange] = useState(
-    p.salary.changes[m] ||
-      p.cats.some((c) => c.items.some((s) => s.changes[m]?.payroll))
-      ? [m, m]
-      : [-1, -1],
-  );
+  const [range, setRange] = useState([-1, -1]);
   const [a, b] = range;
-  const current = calc.rows[a < 0 ? m : a];
+  const first = setup ? m : a;
+  const last = setup ? m : b;
+  const estimateRows = first < 0 ? calc.rows : calc.rows.slice(first, last + 1);
+  const estimatePeriod =
+    first < 0
+      ? "Annual"
+      : first === last
+        ? months[first]
+        : `${months[first]}–${months[last]}`;
+  const takeHome = money(sum(estimateRows, (r) => r.net));
   const setLimits = (patch) => change({ limits: { ...p.limits, ...patch } });
   const linked = p.cats
     .flatMap((cat, i) => cat.items.map((s, j) => ({ s, i, j })))
@@ -345,18 +350,38 @@ export function Income({ p, change, calc, m, setup = false }) {
   }
   return (
     <div className="income-form">
-      {!setup && (
+      {setup ? (
+        <p className="muted">
+          Set your salary and payroll defaults and tax settings for {p.year}.
+          You can add month-specific salary and payroll amounts after setup.
+        </p>
+      ) : (
         <div className="edit-summary">
           <div>
-            <small>{months[a < 0 ? m : a]} take-home pay</small>
-            <strong>{money(current.net)}</strong>
+            <small>
+              {first < 0
+                ? "Estimated annual take-home pay"
+                : `${estimatePeriod} estimated take-home pay`}
+            </small>
+            <strong>{takeHome}</strong>
           </div>
-          <Scope compact {...{ range, setRange }} />
+          <Scope
+            compact
+            label="Salary & payroll deductions"
+            {...{ range, setRange }}
+          />
+          <small className="income-scope-note">
+            {a < 0
+              ? "Months without overrides use these salary and payroll defaults."
+              : "Values shown are for the first selected month. Salary and payroll amount edits apply to every selected month."}{" "}
+            Filing status, location, tax rates, and contribution limit settings
+            apply to the full plan year.
+          </small>
         </div>
       )}
       <div className="grid">
         <Num
-          label="Annual gross salary"
+          label="Gross salary (annual rate)"
           value={at(p.salary, a).amount}
           onChange={(amount) =>
             change({ salary: update(p.salary, a, b, { amount }) })
@@ -387,13 +412,13 @@ export function Income({ p, change, calc, m, setup = false }) {
           label="City or municipality"
           value={p.city}
           options={{
-            "": "Skip / manual rate",
+            "": "No locality selected",
             None: "No local tax",
             ...(p.state === "NY" ? { NYC: "New York City resident" } : {}),
             ...(p.state === "PA"
               ? { Philadelphia: "Philadelphia resident" }
               : {}),
-            "Philadelphia work": "Work in Philadelphia only",
+            "Philadelphia work": "Philadelphia nonresident worker",
           }}
           onChange={(city) => change({ city })}
         />
@@ -403,7 +428,7 @@ export function Income({ p, change, calc, m, setup = false }) {
           className="link"
           onClick={() => change({ salary: update(p.salary, a, b, null) })}
         >
-          Restore default salary for selection
+          Restore yearly salary default for selected months
         </button>
       )}
       <div className="between">
@@ -423,11 +448,6 @@ export function Income({ p, change, calc, m, setup = false }) {
             divided by 12. Edit a linked budget category to change tax
             treatment.
           </p>
-          <p>
-            The date range applies to salary and payroll amounts. Location,
-            filing status, tax rates and contribution limits apply to the full
-            year.
-          </p>
         </div>
       )}
       {linked.map(({ s, i, j }) => (
@@ -439,22 +459,22 @@ export function Income({ p, change, calc, m, setup = false }) {
           patch={(v) => patchItem(i, j, v)}
         />
       ))}
-      <LimitNotice calc={calc} month={a < 0 ? m : a} />
+      <LimitNotice calc={calc} month={first === last ? first : -1} />
       {calc.limits && (
         <details>
           <summary>
-            {p.year} contribution limits & eligibility <ChevronDown />
+            Contribution limits for {p.year} <ChevronDown />
           </summary>
           <p>
-            Traditional and Roth accounts share each limit. Defaults assume
-            full-year eligibility, self-only HSA coverage and no catch-up
-            contributions.
+            Traditional and Roth contributions share the applicable 401(k) or
+            IRA limit. The estimate assumes full-year eligibility and uses your
+            age and HSA coverage to estimate the limits.
           </p>
           <div className="grid limits-grid">
             <Num
               label="Age at year-end (optional)"
               unit="#"
-              placeholder="Under 50"
+              placeholder="No catch-up"
               step={1}
               max={120}
               value={p.limits?.age}
@@ -467,14 +487,14 @@ export function Income({ p, change, calc, m, setup = false }) {
               onChange={(v) => setLimits({ family: v === "family" })}
             />
             <Num
-              label="Other HSA deposits, including employer / year"
+              label="Other annual HSA deposits, including employer"
               value={p.limits?.otherHsa}
               onChange={(v) => setLimits({ otherHsa: v ?? 0 })}
             />
           </div>
           {Object.entries(calc.limits).map(([key, limit]) => (
             <div className="between" key={key}>
-              <span>{accountNames[key]} planned / available</span>
+              <span>{accountNames[key]} planned / limit in this plan</span>
               <b>
                 {money(
                   sum(calc.rows, (r) =>
@@ -488,9 +508,8 @@ export function Income({ p, change, calc, m, setup = false }) {
             </div>
           ))}
           <small>
-            Estimates use statutory dollar limits. Check earned income, Roth
-            eligibility, plan rules and any contributions outside Discovery
-            separately.
+            Other HSA deposits reduce the HSA limit shown. These estimates do
+            not check earned income, Roth eligibility, or employer plan rules.
           </small>
         </details>
       )}
@@ -498,6 +517,10 @@ export function Income({ p, change, calc, m, setup = false }) {
         <summary>
           Add a pre-tax payroll deduction <ChevronDown />
         </summary>
+        <p>
+          This creates a budget item for the full plan year. Set its amount
+          under Payroll deductions.
+        </p>
         <div className="grid">
           <label>
             Deduction name
@@ -548,7 +571,7 @@ export function Income({ p, change, calc, m, setup = false }) {
             })
           }
         >
-          Restore default payroll items for selection
+          Restore defaults for the payroll items shown
         </button>
       )}
       <details>
@@ -556,14 +579,15 @@ export function Income({ p, change, calc, m, setup = false }) {
           Tax rates & coverage <ChevronDown />
         </summary>
         <p>
-          Enter an effective rate to override an estimate. Clear it to return to
-          the default. Location, filing status and rates apply to the full year.
+          Enter an effective rate to override an estimate. Each manual rate
+          applies to the annual wage amount shown, before standard deductions.
+          Clear the rate to use the automatic estimate where available.
         </p>
         <div className="grid tax-grid">
           {["Federal", "State", "Local"].map((name, i) => (
             <Num
               key={name}
-              label={`${name} · ${money(calc.bases[i])} eligible`}
+              label={`${name} · ${money(calc.bases[i])}`}
               unit="%"
               max={100}
               placeholder={calc.modes[i]}
@@ -575,34 +599,40 @@ export function Income({ p, change, calc, m, setup = false }) {
           ))}
         </div>
         <p>
-          2026 estimates: federal, Social Security, Medicare, 50 states, DC, NYC
-          residents and Philadelphia wages. Simplified single-earner W-2
-          estimates exclude special credits and state payroll programs. State
-          estimates use single brackets for heads of household. Actual
-          withholding can differ.
+          {calc.auto
+            ? "Automatic estimates cover federal income tax, Social Security, Medicare, all 50 states and DC, NYC residents, and Philadelphia wages. These single-earner W-2 estimates exclude special credits and state payroll programs. State estimates use single brackets for heads of household. Actual withholding can differ."
+            : `Automatic tax estimates are unavailable for ${p.year}. Enter effective income tax rates to include those taxes. Social Security and Medicare are excluded.`}
         </p>
       </details>
       <div className="block">
-        <strong>{months[a < 0 ? m : a]} estimate</strong>
+        <strong>{estimatePeriod} take-home estimate</strong>
+        {first >= 0 && (
+          <p className="muted">
+            This period’s taxes are its share of the full-year estimate.
+          </p>
+        )}
         {[
           "Gross pay",
           "Payroll deductions",
           ...["Federal", "State", "Local"].map(
             (x, i) => `${x} · ${calc.modes[i]}`,
           ),
-          "Social Security",
-          "Medicare",
+          ...["Social Security", "Medicare"].map((tax) =>
+            calc.auto ? tax : `${tax} · Excluded`,
+          ),
         ].map((x, i) => (
           <div key={x} className="between">
             <span>{x}</span>
             <span>
-              {money([current.gross, current.payroll, ...current.taxes][i])}
+              {money(
+                sum(estimateRows, (r) => [r.gross, r.payroll, ...r.taxes][i]),
+              )}
             </span>
           </div>
         ))}
         <div className="between total">
           <b>Take-home pay</b>
-          <b>{money(current.net)}</b>
+          <b>{takeHome}</b>
         </div>
         <Coverage calc={calc} />
       </div>
@@ -617,8 +647,8 @@ export function Coverage({ calc }) {
     <>
       {excluded.length > 0 && (
         <p className="warn">
-          {excluded.join(", ")} income tax excluded. Set location or rates in
-          Income.
+          {excluded.join(", ")} income tax excluded. Select a location or enter
+          manual rates in Income & taxes.
         </p>
       )}
       {!calc.auto && (
@@ -1103,7 +1133,7 @@ export function Category({ original, plan, m, save, close, remove }) {
     </Modal>
   );
 }
-export function Goals({ p, change, calc, m, onDirty }) {
+export function Goals({ p, change, calc, today, onDirty }) {
   const [goal, set] = useState({
     name: "",
     target: null,
@@ -1112,6 +1142,11 @@ export function Goals({ p, change, calc, m, onDirty }) {
     deadline: "",
   });
   const [edit, setEdit] = useState(-1);
+  const [progressMonth, setProgressMonth] = useState(null);
+  const currentYear = today.getFullYear();
+  const defaultMonth =
+    p.year === currentYear ? today.getMonth() : p.year < currentYear ? 11 : 0;
+  const m = progressMonth ?? defaultMonth;
   // A cleared date stays in deadline mode until the user chooses a schedule.
   const dated = goal.deadline !== "";
   const minimum = `${p.year}-01-01`;
@@ -1134,45 +1169,82 @@ export function Goals({ p, change, calc, m, onDirty }) {
   if (!p.cats.length)
     return <p>Add or restore a category in your budget to set a goal.</p>;
   const items = p.cats.find((c) => c.name === goal.category)?.items ?? [];
+  const tracked = p.goals.map((g) => ({ g, amounts: goalAmounts(p, calc, g) }));
   function resetGoal() {
     set({ category: goal.category, name: "", target: null, deadline: "" });
     setEdit(-1);
   }
   return (
     <>
-      {p.goals.map((g, i) => {
-        const amounts = goalAmounts(p, calc, g);
+      {tracked.some(({ amounts }) => amounts) && (
+        <div className="between goal-progress-heading">
+          <div>
+            <h2>Goal progress</h2>
+            <p className="muted">
+              Progress uses recorded actuals, with planned amounts as a
+              fallback.
+            </p>
+          </div>
+          <Choice
+            label="Progress month"
+            value={m}
+            options={monthOptions}
+            onChange={(month) => setProgressMonth(+month)}
+          />
+        </div>
+      )}
+      {tracked.map(({ g, amounts }, i) => {
         if (!amounts)
           return (
             <div className="block" key={i}>
               <b>{g.name} · Paused</b>
               <p>
-                Restore {g.subcategory} in {g.category} to resume tracking.
+                Restore{" "}
+                {g.subcategory ? `${g.subcategory} in ${g.category}` : g.category}{" "}
+                in your budget to resume tracking.
               </p>
             </div>
           );
-        const { total, completed, needed, overdue, reached, short } =
-          monthlyGoal(g, p.year, amounts, m);
+        const {
+          total,
+          completed,
+          needed,
+          overdue: pastDeadlineMonth,
+          reached,
+          short,
+        } = monthlyGoal(g, p.year, amounts, m);
+        let status = "On track";
+        if (reached !== undefined) {
+          status = `Target met in ${months[reached]}`;
+        } else if (completed) {
+          status = "Monthly target met";
+        } else if (pastDeadlineMonth) {
+          status =
+            short === undefined
+              ? "Deadline month passed"
+              : `${exactMoney(short)} short by the end of the deadline month`;
+        } else if (short) {
+          status = `${exactMoney(short)} below this month’s ${g.deadline ? "pace" : "target"}`;
+        }
         return (
           <div className="block" key={i}>
             <div className="between">
               <b>{g.name}</b>
               <span>
                 {exactMoney(g.target)}{" "}
-                {g.deadline ? `by ${deadlineLabel(g.deadline)}` : "/ month"}
+                {g.deadline ? `by ${deadlineLabel(g.deadline)}` : "per month"}
               </span>
             </div>
             <p>
               {g.category}
               {g.subcategory && ` / ${g.subcategory}`} · {exactMoney(total)}{" "}
-              {overdue
-                ? "by the deadline"
+              {pastDeadlineMonth
+                ? "through the deadline month"
                 : `${g.deadline ? "through" : "in"} ${months[m]}`}
-              {reached !== undefined
-                ? ` · Reached in ${months[reached]}`
-                : g.deadline && !overdue
-                  ? ` · ${exactMoney(needed)}/mo needed from ${months[m]}`
-                  : ""}
+              {g.deadline &&
+                !completed &&
+                !pastDeadlineMonth &&
+                ` · Monthly pace from ${months[m]}: ${exactMoney(needed)}`}
             </p>
             <progress
               aria-label={g.name}
@@ -1180,17 +1252,7 @@ export function Goals({ p, change, calc, m, onDirty }) {
               max={g.target || 1}
             />
             <div className="between">
-              <span>
-                {completed
-                  ? "Goal met"
-                  : overdue
-                    ? short !== undefined
-                      ? `${exactMoney(short)} short`
-                      : "Past deadline"
-                    : !short
-                      ? "On track"
-                      : `${exactMoney(short)} short this month`}
-              </span>
+              <span>{status}</span>
               <div className="inline">
                 <button
                   disabled={dirty}
@@ -1236,7 +1298,7 @@ export function Goals({ p, change, calc, m, onDirty }) {
           />
         </label>
         <Choice
-          label="Compare with category"
+          label="Track category"
           value={goal.category}
           options={Object.fromEntries(p.cats.map((c) => [c.name, c.name]))}
           onChange={(category) =>
@@ -1245,7 +1307,7 @@ export function Goals({ p, change, calc, m, onDirty }) {
         />
         {items.length > 0 && (
           <Choice
-            label="Subcategory (optional)"
+            label="Track subcategory (optional)"
             value={goal.subcategory ?? ""}
             options={{
               "": "Whole category",
@@ -1257,7 +1319,7 @@ export function Goals({ p, change, calc, m, onDirty }) {
           />
         )}
         <Num
-          label="Target amount"
+          label={dated ? "Total target by deadline" : "Monthly target"}
           step={0.01}
           value={goal.target}
           onChange={(target) => set({ ...goal, target })}
@@ -1299,7 +1361,7 @@ export function Goals({ p, change, calc, m, onDirty }) {
             />
             {invalidDate && (
               <small role="alert">
-                Choose a date from {p.year} through 2199.
+                Choose a deadline from {p.year} through 2199.
               </small>
             )}
           </label>
@@ -1307,10 +1369,10 @@ export function Goals({ p, change, calc, m, onDirty }) {
       </div>
       <p className="muted">
         {dated
-          ? `Enter the amount needed at the start of ${p.year}. Progress includes the entire deadline month.`
-          : "Each month is measured separately."}{" "}
-        Progress uses Actuals for the selected category or subcategory. Blank
-        entries use the plan. Goals don’t allocate money.
+          ? "Enter the total you want to save by the deadline. Progress counts only this plan year’s amounts, including the full deadline month if it falls in this year."
+          : "Enter the amount you want to save each month. Each month is measured separately."}{" "}
+        Goals track the selected budget category or subcategory without
+        changing its allocation.
       </p>
       <div className="inline">
         <button
