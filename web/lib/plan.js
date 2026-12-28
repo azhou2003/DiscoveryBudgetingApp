@@ -145,6 +145,37 @@ export function update(item, start, end, patch) {
   }
   return { ...item, changes };
 }
+
+export function setPayrollSource(item, salary, [start, end], payroll) {
+  let next = item;
+  for (let m = start; m <= end; m++) {
+    const value = at(item, m);
+    if (value.payroll === payroll) continue;
+    if (payroll || value.unit !== "percent") {
+      next = update(next, m, m, { payroll });
+      continue;
+    }
+    // A percentage of gross pay needs a fixed budget when paid from take-home.
+    const gross = (at(salary, m).amount ?? 0) / 12;
+    const amount = monthly(value, gross) * (value.freq === "annual" ? 12 : 1);
+    next = update(next, m, m, {
+      payroll: false,
+      unit: "dollars",
+      amount: value.amount === null ? null : Number(amount.toFixed(2)),
+    });
+  }
+  return next;
+}
+
+export function updateSamePayrollSource(item, [start, end], patch) {
+  const { payroll } = at(item, start);
+  let next = item;
+  for (let m = start; m <= end; m++) {
+    if (at(item, m).payroll === payroll) next = update(next, m, m, patch);
+  }
+  return next;
+}
+
 function template(name) {
   return {
     ...row(name),
