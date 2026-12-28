@@ -342,19 +342,46 @@ export function accountType(item) {
   return "";
 }
 
-// IRS Notice 2025-67, Rev. Proc. 2025-19 and Publication 969.
+const contributionRules = {
+  // IRS Notice 2025-67 and Rev. Proc. 2025-19.
+  2026: {
+    ...tax.federal.retirementLimits,
+    catchUp401kAge60To63: 11250,
+    annualAdditions401k: 72000,
+    hsaSelf: 4400,
+    hsaFamily: 8750,
+  },
+  // IRS Notice 2026-66 and Rev. Proc. 2026-24.
+  2027: {
+    employee401k: 25500,
+    catchUp401kAge50: 8500,
+    catchUp401kAge60To63: 11750,
+    annualAdditions401k: 75000,
+    ira: 7500,
+    catchUpIraAge50: 1100,
+    hsaSelf: 4500,
+    hsaFamily: 9000,
+  },
+};
+
 function limitsFor(p) {
-  if (p.year !== 2026) return null;
+  const rules = contributionRules[p.year];
+  if (!rules) return null;
   const { age = 0, family = false, otherHsa = 0 } = p.limits ?? {};
-  const rules = tax.federal.retirementLimits;
   const catchUp =
-    age >= 60 && age <= 63 ? 11250 : age >= 50 ? rules.catchUp401kAge50 : 0;
+    age >= 60 && age <= 63
+      ? rules.catchUp401kAge60To63
+      : age >= 50
+        ? rules.catchUp401kAge50
+        : 0;
   return {
     "401k": rules.employee401k + catchUp,
     ira: rules.ira + (age >= 50 ? rules.catchUpIraAge50 : 0),
     hsa: Math.max(
       0,
-      (family ? 8750 : 4400) + (age >= 55 ? 1000 : 0) - otherHsa,
+      (family ? rules.hsaFamily : rules.hsaSelf) +
+        (age >= 55 ? 1000 : 0) -
+        otherHsa,
     ),
   };
 }
@@ -577,7 +604,7 @@ function calculatePass(p, targets) {
     r.left = r.net - r.allocated;
     r.surplusPool = Math.max(0, r.left + sum(r.cats, (c) => c.surplus));
   }
-  return { rows, modes, bases, totals, auto, limits };
+  return { rows, modes, bases, totals, auto, limits, year: p.year };
 }
 
 function splitSurplus(p, m, pool) {
@@ -672,19 +699,16 @@ export function employerMatch(calc, retire) {
         matchRate) /
       100,
   );
-  if (!calc.limits) return match;
-  const regular = Math.min(
-    total * scale,
-    tax.federal.retirementLimits.employee401k,
-  );
+  const rules = contributionRules[calc.year];
+  if (!rules) return match;
+  // Catch-up deferrals don't count toward the combined annual additions cap.
+  const regular = Math.min(total * scale, rules.employee401k);
   return Math.max(
     0,
     Math.min(
       match,
-      Math.min(
-        72000,
-        sum(calc.rows, (r) => r.gross),
-      ) - regular,
+      Math.min(rules.annualAdditions401k, sum(calc.rows, (r) => r.gross)) -
+        regular,
     ),
   );
 }
