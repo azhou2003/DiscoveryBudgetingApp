@@ -318,11 +318,6 @@ nav {
   display: grid;
   grid-template-columns: 40px minmax(158px, 1fr) 40px;
   gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  background: #fffef9;
-  border-radius: 16px;
-  box-shadow: 0 3px 8px #153d3508;
 }
 .period > button {
   height: 40px;
@@ -635,7 +630,8 @@ input:not([type="checkbox"]),
   font-weight: 600;
   color: var(--green);
 }
-.input input[type="number"] {
+.input input[type="number"],
+.input.direct-number input {
   appearance: textfield;
   -moz-appearance: textfield;
   min-width: 0;
@@ -935,73 +931,285 @@ summary,
     grid-column: 1/-1;
   }
 }
-.income-form {
+.income-form,
+.income-card,
+.income-detail-body,
+.income-options {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+.income-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.income-form,
+.income-card {
   gap: 16px;
 }
-.income-form .grid {
-  align-items: end;
-  gap: 14px;
-}
-.income-form .edit-period {
-  gap: 8px;
-}
-.income-scope-note {
-  grid-column: 1/-1;
-}
-.income-form .link {
-  justify-self: start;
-}
-.income-form h3 {
-  margin: 6px 0 0;
-}
-.income-form .payroll-fields + small {
-  display: block;
-  margin-top: 5px;
-}
-.income-form details {
-  padding: 14px 16px;
-  background: #f2f5ef;
+.income-estimate {
+  background: #f1f5ed;
+  border: 1px solid var(--line);
   border-radius: 14px;
+  padding: clamp(14px, 3vw, 22px);
+}
+.income-estimate-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.income-estimate-period,
+.income-estimate-note,
+.income-estimate-figures dt {
+  color: #48685f;
+  font-size: 13px;
+}
+.income-estimate-period {
+  background: var(--mint);
+  border-radius: 20px;
+  padding: 3px 9px;
+}
+.income-estimate h2 {
+  font: inherit;
+  font-weight: 650;
+  letter-spacing: normal;
+}
+.income-estimate-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.income-estimate-note svg {
+  width: 15px;
+  height: 15px;
 }
 .income-form summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   list-style: none;
+  min-height: 44px;
+  border-radius: 8px;
 }
 .income-form summary::-webkit-details-marker {
   display: none;
 }
-.income-form details[open] summary svg {
+.income-form summary > :last-child {
+  margin-inline-start: auto;
+}
+.income-form details[open] > summary > svg:last-child {
   transform: rotate(180deg);
 }
-.income-form details p {
-  color: #52685e;
-  line-height: 1.5;
+.income-estimate details {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
 }
-.income-form details b {
-  text-align: right;
+.income-estimate summary {
+  min-height: 38px;
+  margin-bottom: -8px;
 }
-.income-form details > small {
-  display: block;
+.income-form dl {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+  font-size: 13px;
 }
-.income-form .limits-grid > :last-child {
-  grid-column: 1/-1;
+.income-form dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
-.income-form .tax-grid {
+.income-form dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+}
+.income-estimate .income-estimate-figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: #fffef9;
+  border-radius: 11px;
+}
+.income-estimate .income-estimate-figures div {
+  flex-direction: column;
+  justify-content: start;
+  gap: 3px;
+  padding: 8px 10px;
+}
+.income-estimate-figures > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.income-estimate-figures dd {
+  font: normal clamp(24px, 4vw, 34px)/1.12 Georgia, serif;
+  letter-spacing: -0.03em;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.income-card {
+  background: #fffef9;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(14px, 3vw, 22px);
+}
+.income-card-heading,
+.income-heading-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.income-card-heading {
+  justify-content: space-between;
+}
+.income-card-heading .field-help [role="tooltip"] {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: min(280px, 72vw);
+}
+.income-heading-title > svg {
+  color: var(--green);
+  width: 21px;
+  height: 21px;
+}
+.income-heading-title h2 {
+  font-size: 26px;
+}
+.income-form .grid {
+  align-items: end;
+  gap: 10px;
+}
+.income-form .choice-trigger {
+  min-height: 48px;
+  line-height: 1.25;
+}
+.income-form .choice-trigger span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.income-form .income-tax-profile {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.income-form input:not([type]) {
-  height: 48px;
+.income-scope {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 425px);
+}
+.income-range-note,
+.income-form .payroll-fields + small {
+  display: block;
+  margin-top: 5px;
+}
+.income-salary {
+  display: grid;
+  gap: 5px 16px;
+  align-items: end;
+  grid-template-columns: minmax(0, 310px) minmax(0, 1fr);
+}
+.income-salary small {
+  padding-bottom: 13px;
+}
+.income-salary .link {
+  grid-column: 1/-1;
+}
+.income-card p.warn {
+  margin: 0;
+}
+.income-options {
+  gap: 6px;
+}
+.income-disclosure {
+  background: #f1f4ed;
+  border-radius: 12px;
+  padding-inline: 12px;
+}
+.income-disclosure summary small {
+  color: #48685f;
+  font-weight: 500;
+}
+.income-disclosure summary span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.income-detail-body {
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-top: 4px;
+}
+.income-detail-body > button,
+.income-salary .link {
+  justify-self: start;
+}
+.income-payroll-item {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.income-payroll-item .payroll-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.income-payroll-item .muted:first-child {
+  display: block;
+  margin-bottom: 3px;
+}
+.income-payroll-settings {
+  margin-top: 6px;
+}
+.income-payroll-settings summary {
+  min-height: 36px;
+}
+.income-form .income-payroll-detail {
+  align-items: start;
+  margin: 2px 0 4px;
+}
+.income-payroll-actions {
+  display: grid;
+  gap: 6px;
+  align-self: center;
+}
+.income-payroll-actions .link {
+  text-align: start;
+}
+.income-payroll-actions label {
+  gap: 6px;
+}
+.income-payroll-actions input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+}
+.income-payroll-actions small {
+  display: block;
+}
+.income-add {
+  background: #fffef9;
+}
+.income-form .income-rate-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.income-rate {
+  display: grid;
+  gap: 4px;
+}
+.income-rate .link {
+  justify-self: start;
+}
+.income-form .income-limit-grid > :last-child {
+  grid-column: 1/-1;
+}
+.income-form .income-limits {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 0;
+}
+.income-form .direct-number {
+  padding-inline-end: 11px;
 }
 .income-actions {
-  background: #fffef9;
   justify-content: flex-end;
   padding: 12px 0;
-  margin-bottom: -12px;
   flex-wrap: wrap;
 }
 .income-actions small {
@@ -1010,38 +1218,13 @@ summary,
 .income-form :is(input, button, summary) {
   scroll-margin-bottom: 108px;
 }
-@media (max-width: 700px) {
-  .income-form .tax-grid {
-    grid-template-columns: 1fr;
-  }
-  .income-form .payroll-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .income-form .payroll-fields > .number-field {
-    grid-column: 1/-1;
-  }
-}
 @media (max-width: 600px) {
-  .income-form .grid:not(.edit-period) {
+  .income-form :is(.income-tax-profile, .income-limit-grid, .income-rate-grid),
+  .income-salary {
     grid-template-columns: minmax(0, 1fr);
   }
-  .income-form .edit-period {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .income-form .edit-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .income-form .payroll-fields .choice-trigger {
-    font-size: 14px;
-    padding: 8px;
-    min-height: 44px;
-  }
-  .income-form .block {
-    font-size: 14px;
-    padding: 14px;
-  }
-  .income-form details {
-    padding: 12px;
+  .income-salary small {
+    padding-bottom: 0;
   }
   .income-actions {
     gap: 5px;
@@ -1054,9 +1237,21 @@ summary,
     padding: 10px;
   }
 }
+@media (max-width: 540px) {
+  .income-form .income-payroll-detail,
+  .income-payroll-item .payroll-fields,
+  .income-add .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 374px) {
-  .income-form .payroll-fields,
-  .income-form .edit-period,
+  .income-estimate .income-estimate-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .income-estimate-figures > div + div {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
   .category-editor .edit-period,
   .category-editor .payroll-fields {
     grid-template-columns: minmax(0, 1fr);
@@ -1230,19 +1425,19 @@ summary,
 .goal-toolbar .choice-trigger {
   min-height: 42px;
 }
-.goal-help {
+.field-help {
   position: relative;
   display: inline-flex;
   flex: none;
 }
-.goal-help > button,
+.field-help > button,
 .goal-card-tools > button {
   width: 38px;
   height: 38px;
   padding: 0;
   color: var(--green);
 }
-.goal-help [role="tooltip"] {
+.field-help [role="tooltip"] {
   position: absolute;
   z-index: 2;
   inset-block-start: 100%;
@@ -1255,13 +1450,13 @@ summary,
   font-size: 13px;
   box-shadow: 0 4px 12px #153d3525;
 }
-.goal-help [role="tooltip"] > span {
+.field-help [role="tooltip"] > span {
   display: block;
 }
-.goal-help [role="tooltip"] > span + span {
+.field-help [role="tooltip"] > span + span {
   margin-top: 5px;
 }
-.goal-toolbar .goal-help [role="tooltip"] {
+.goal-toolbar .field-help [role="tooltip"] {
   inset-inline-start: -110px;
 }
 .goals-list.goal-results {
@@ -1278,7 +1473,7 @@ summary,
 .goal-card-tools {
   gap: 0;
 }
-.goal-card-tools .goal-help [role="tooltip"] {
+.goal-card-tools .field-help [role="tooltip"] {
   inset-inline-start: auto;
   inset-inline-end: -16px;
 }
@@ -1289,29 +1484,29 @@ summary,
   display: grid;
   gap: 14px;
 }
-.goal-form-pair {
+.field-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
   gap: 12px;
   align-items: start;
 }
-.goal-period {
+.date-period {
   min-width: 0;
   margin: 0;
   padding: 10px 12px 12px;
   border: 1px solid var(--line);
   border-radius: 11px;
 }
-.goal-period legend {
+.date-period legend {
   padding-inline: 5px;
   font-size: 13px;
   font-weight: 650;
 }
-.goal-period legend small {
+.date-period legend small {
   margin-inline-start: 4px;
   font-weight: 450;
 }
-.goal-schedule {
+.schedule-mode {
   display: grid;
   gap: 7px;
   font-size: 13px;
@@ -1319,13 +1514,13 @@ summary,
   min-width: 0;
   align-content: start;
 }
-.goal-schedule .segments {
+.schedule-mode .segments {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
   min-height: 48px;
 }
-.goal-schedule .segments button {
+.schedule-mode .segments button {
   padding: 6px;
   white-space: normal;
 }
@@ -2047,26 +2242,16 @@ button.report-row {
 .category-editor button[aria-expanded="true"] {
   background: var(--mint);
 }
-.category-menu {
-  position: relative;
-}
-.category-menu .danger {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  width: max-content;
-  background: #fffef9;
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 28px #153d3526;
-}
-.category-menu .danger:enabled:hover {
-  background: #fbead5;
-}
 .category-editor > .actions {
   bottom: 0;
   padding: 10px 0;
   justify-content: flex-end;
   margin-top: auto;
+}
+.category-editor > .actions .category-remove {
+  align-self: center;
+  min-height: 44px;
+  margin-inline-end: auto;
 }
 .edit-summary,
 .budget-help,

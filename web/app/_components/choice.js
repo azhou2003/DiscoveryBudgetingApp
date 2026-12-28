@@ -3,6 +3,7 @@ import { CalendarDays, Check, ChevronDown } from "lucide-react";
 
 export default function Choice({
   label,
+  displayLabel = label,
   value,
   options,
   onChange,
@@ -127,7 +128,7 @@ export default function Choice({
   }
   return (
     <div className={`choice ${compact ? "year-choice" : ""}`}>
-      {!compact && <label htmlFor={id}>{label}</label>}
+      {!compact && <label htmlFor={id}>{displayLabel}</label>}
       <button
         id={id}
         type="button"

@@ -8,6 +8,8 @@ import {
   monthly,
   at,
   update,
+  setPayrollSource,
+  updateSamePayrollSource,
   sum,
   share,
   states,
@@ -320,4 +322,64 @@ test("annual payroll dollars and post-tax percentages use separate tax treatment
   const { rows, bases } = calculate(p);
   assert.equal(rows[0].payroll, 500);
   assert.equal(bases[0], 94800);
+});
+
+test("linking a budget item moves only the selected months to payroll", () => {
+  const p = create(2028);
+  p.salary.base.amount = 96000;
+  p.rates = [0, 0, 0];
+  const items = p.cats.find((category) => category.name === "Insurance").items;
+  items[0] = update(items[0], -1, -1, { amount: 120 });
+  items[0] = update(items[0], 2, 2, { amount: 150 });
+  const original = items[0];
+  items[0] = setPayrollSource(original, p.salary, [1, 2], true);
+
+  assert.deepEqual(items[0].base, original.base);
+  assert.equal(at(items[0], 1).amount, 120);
+  assert.equal(at(items[0], 2).amount, 150);
+  const { rows } = calculate(p);
+  assert.deepEqual(rows.slice(0, 4).map((r) => r.payroll), [0, 120, 150, 0]);
+  assert.deepEqual(rows.slice(0, 4).map((r) => r.allocated), [120, 0, 0, 120]);
+  assert.deepEqual(rows.slice(0, 4).map((r) => r.left), [7880, 7880, 7850, 7880]);
+});
+
+test("unlinking percentage payroll deductions uses each month's salary and frequency", () => {
+  const p = create(2026);
+  p.salary.base.amount = 96000;
+  p.salary = update(p.salary, 1, 1, { amount: 120000 });
+  const items = p.cats.find((category) => category.name === "Retirement").items;
+  items[1] = update(items[1], -1, -1, { unit: "percent", freq: "annual", amount: 5 });
+  items[1] = update(items[1], 1, 1, { freq: "monthly" });
+  items[1] = update(items[1], 2, 2, { amount: null });
+  const original = items[1];
+  items[1] = setPayrollSource(original, p.salary, [0, 2], false);
+
+  assert.deepEqual(items[1].base, original.base);
+  assert.deepEqual(
+    [0, 1, 2].map((m) => {
+      const { payroll, unit, amount } = at(items[1], m);
+      return [payroll, unit, amount];
+    }),
+    [[false, "dollars", 4800], [false, "dollars", 500], [false, "dollars", null]],
+  );
+  assert.equal(monthly(at(items[1], 0)), 400);
+  assert.equal(at(items[1], 3).unit, "percent");
+  assert.deepEqual(decode(encode({ 2026: p }))[2026], p);
+});
+
+test("editing an amount across months preserves amounts with a different payment source", () => {
+  const p = create(2026);
+  const item = p.cats.find((category) => category.name === "Insurance").items[0];
+  item.base.amount = 120;
+  const linked = setPayrollSource(item, p.salary, [1, 1], true);
+  const changedDirect = updateSamePayrollSource(linked, [0, 2], { amount: 150 });
+  const changedPayroll = updateSamePayrollSource(changedDirect, [1, 2], { amount: 160 });
+
+  assert.deepEqual(
+    [0, 1, 2].map((m) => {
+      const { payroll, amount } = at(changedPayroll, m);
+      return [payroll, amount];
+    }),
+    [[false, 150], [true, 160], [false, 150]],
+  );
 });

@@ -25,7 +25,8 @@ import {
   moveHsa,
 } from "../lib/plan";
 import { decode, encode } from "../lib/backup";
-import { Modal, Income, IncomeReview, Goals } from "./_components/controls";
+import { Modal, IncomeReview, Goals } from "./_components/controls";
+import Income from "./_components/income";
 import { Budget } from "./_components/dashboard";
 import Actuals from "./_components/actuals";
 import Choice from "./_components/choice";
@@ -268,6 +269,16 @@ export default function Page() {
     if (draft) setDraft(changed);
     else persist({ ...book, [year]: changed });
   }
+  function changeIncome(patch) {
+    stageIncome((previous) => {
+      const next = { ...previous };
+      for (const [field, value] of Object.entries(patch)) {
+        if (JSON.stringify(value) === JSON.stringify(p[field])) delete next[field];
+        else next[field] = value;
+      }
+      return Object.keys(next).length ? next : null;
+    });
+  }
   function changeGoals(ownerYear, goals) {
     if (ownerYear === p.year) change({ goals });
     else persist({ ...book, [ownerYear]: { ...book[ownerYear], goals } });
@@ -470,7 +481,7 @@ export default function Page() {
               {step === 2
                 ? "Open my budget"
                 : step === 0
-                  ? "Confirm income"
+                  ? "Continue to budget"
                   : "Continue"}
               <ArrowRight />
             </button>
@@ -571,15 +582,17 @@ export default function Page() {
           ) : view === 3 ? (
             <Resources />
           ) : (
-            <section key={`${year}-${view}`} className="panel">
+            <section
+              key={`${year}-${view}`}
+              className={view === 1 ? "income-panel" : "panel"}
+            >
               {view === 1 ? (
                 <>
                   <Income
                     p={incomePlan}
                     calc={incomeCalc}
-                    change={(patch) =>
-                      stageIncome((previous) => ({ ...previous, ...patch }))
-                    }
+                    m={m}
+                    change={changeIncome}
                   />
                   {incomeDraft && (
                     <div className="actions income-actions">

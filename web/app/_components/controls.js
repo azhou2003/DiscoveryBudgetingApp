@@ -14,7 +14,6 @@ import {
   Plus,
   Trash2,
   Pencil,
-  Ellipsis,
   CircleHelp,
   ChevronUp,
   ChevronDown,
@@ -25,11 +24,11 @@ import {
   monthly,
   at,
   update,
+  updateSamePayrollSource,
   row,
   money,
   exactMoney,
   sum,
-  states,
   accountType,
   calculate,
   budgetBase,
@@ -62,7 +61,78 @@ export function Modal({ title, close, children, tools, className }) {
     </dialog>
   );
 }
-export function Num({
+export function Num({ direct = false, ...props }) {
+  return direct ? <DirectNumber {...props} /> : <SteppedNumber {...props} />;
+}
+
+const groupedAmount = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 20,
+});
+const groupedFraction = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 20,
+});
+
+function DirectNumber({
+  label,
+  value,
+  onChange,
+  inputRef,
+  unit = "$",
+  max = 1e12,
+  step = "any",
+  placeholder = "0",
+}) {
+  const id = useId();
+  const [text, setText] = useState(null);
+  const format = Number.isInteger(value) ? groupedAmount : groupedFraction;
+  const display =
+    unit === "$" && value != null ? format.format(value) : (value ?? "");
+
+  function edit(input) {
+    const raw = input.trim();
+    const entry =
+      unit === "$"
+        ? raw.replace(/^\$\s*/, "")
+        : raw.replace(/%$/, "").trimEnd();
+    const digits = unit === "$" ? entry.replaceAll(",", "") : entry;
+    if (!(step === 1 ? /^\d*$/ : /^\d*(?:\.\d*)?$/).test(digits)) return;
+    const amount = digits === "" || digits === "." ? null : Number(digits);
+    const next = amount === null ? null : Math.min(amount, max);
+    setText(amount === next ? entry : String(max));
+    if (next !== (value ?? null)) onChange(next);
+  }
+
+  return (
+    <div className="number-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="input direct-number">
+        {unit === "$" && (
+          <span className="number-unit" aria-hidden="true">
+            $
+          </span>
+        )}
+        <input
+          id={id}
+          ref={inputRef}
+          type="text"
+          inputMode={step === 1 ? "numeric" : "decimal"}
+          value={text ?? display}
+          placeholder={placeholder}
+          onChange={(e) => edit(e.target.value)}
+          onBlur={() => setText(null)}
+        />
+        {unit === "%" && (
+          <span className="number-unit" aria-hidden="true">
+            %
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SteppedNumber({
   label,
   hideLabel = false,
   value,
@@ -144,7 +214,7 @@ export function Num({
     </div>
   );
 }
-const monthOptions = Object.fromEntries(months.entries());
+export const monthOptions = Object.fromEntries(months.entries());
 export function Scope({ range, setRange, compact = false, label }) {
   const [a, b] = range;
   return (
@@ -168,29 +238,32 @@ export function Scope({ range, setRange, compact = false, label }) {
     </div>
   );
 }
-function PayrollAmount({ name, value, gross, patch, applied }) {
+export function PayrollAmount({ name, value, gross, patch, applied, direct }) {
   const { amount, freq, unit = "dollars" } = value;
   const percent = unit === "percent";
   const dollars = monthly(value, gross);
+  const weeklyEquivalent = direct && !percent && freq === "weekly";
+  const entryFrequency = weeklyEquivalent ? "monthly" : freq;
+  const entryAmount =
+    weeklyEquivalent && amount !== null ? Number(dollars.toFixed(2)) : amount;
   const periods = { monthly: "Monthly", annual: "Annual" };
   if (!percent) periods.weekly = "Weekly";
   const edit = (changes) =>
-    patch({ amount, freq, unit, payroll: true, ...changes });
-  function changeUnit(next) {
-    const annual = freq === "annual";
+    patch({ amount, freq, unit, ...changes });
+  function changeUnit(next, period = freq === "annual" ? "annual" : "monthly") {
     const converted =
       next === "percent"
         ? gross
           ? (dollars / gross) * 100
           : null
-        : dollars * (annual ? 12 : 1);
+        : dollars / monthly({ amount: 1, freq: period });
     edit({
       unit: next,
-      freq: annual ? "annual" : "monthly",
+      freq: period,
       amount:
         amount === null ||
         converted === null ||
-        (next === "percent" && converted > 100)
+        converted > (next === "percent" ? 100 : 1e12)
           ? null
           : Number(converted.toFixed(4)),
     });
@@ -199,35 +272,60 @@ function PayrollAmount({ name, value, gross, patch, applied }) {
     <div>
       <div className="payroll-fields">
         <Num
+          direct={direct}
           label={name}
-          value={amount}
+          value={entryAmount}
           unit={percent ? "%" : "$"}
           max={percent ? 100 : 1e12}
-          onChange={(amount) => edit({ amount })}
+          onChange={(amount) => edit({ amount, freq: entryFrequency })}
         />
-        <Choice
-          label="Unit"
-          value={unit}
-          onChange={changeUnit}
-          options={{ dollars: "$ · Dollars", percent: "% · Gross pay" }}
-        />
-        <Choice
-          label="Frequency"
-          value={freq}
-          options={periods}
-          onChange={(freq) => edit({ freq })}
-        />
+        {direct ? (
+          <Choice
+            label={`Deducted as: ${name}`}
+            displayLabel="Deducted as"
+            value={percent ? "percent" : entryFrequency}
+            options={{
+              monthly: "Dollars per month",
+              annual: "Dollars per year",
+              percent: "% of gross pay",
+            }}
+            onChange={(basis) => {
+              if (basis === "percent") changeUnit("percent");
+              else if (percent || weeklyEquivalent) changeUnit("dollars", basis);
+              else edit({ freq: basis });
+            }}
+          />
+        ) : (
+          <>
+            <Choice
+              label="Unit"
+              value={unit}
+              onChange={changeUnit}
+              options={{ dollars: "$ · Dollars", percent: "% · Gross pay" }}
+            />
+            <Choice
+              label="Frequency"
+              value={freq}
+              options={periods}
+              onChange={(freq) => edit({ freq })}
+            />
+          </>
+        )}
       </div>
       {amount !== null &&
-        (applied === undefined || Math.abs(applied - dollars) > 0.005) && (
+        (direct
+          ? percent || freq !== "monthly"
+          : applied === undefined || Math.abs(applied - dollars) > 0.005) && (
           <small className="muted">
-            {money(dollars)}/mo requested before annual limits
+            {weeklyEquivalent
+              ? "Monthly equivalent of your saved weekly deduction."
+              : `${money(dollars)}/mo requested before annual limits`}
           </small>
         )}
     </div>
   );
 }
-const accountNames = { "401k": "401(k)", ira: "IRA", hsa: "HSA" };
+export const accountNames = { "401k": "401(k)", ira: "IRA", hsa: "HSA" };
 export function LimitNotice({
   calc,
   month,
@@ -305,345 +403,6 @@ export function IncomeReview({ before, after, draft, year, confirm, cancel }) {
         </button>
       </div>
     </>
-  );
-}
-export function Income({ p, change, calc, m, setup = false }) {
-  const [payrollHelp, setPayrollHelp] = useState(false);
-  const [range, setRange] = useState([-1, -1]);
-  const [a, b] = range;
-  const first = setup ? m : a;
-  const last = setup ? m : b;
-  const estimateRows = first < 0 ? calc.rows : calc.rows.slice(first, last + 1);
-  const estimatePeriod =
-    first < 0
-      ? "Annual"
-      : first === last
-        ? months[first]
-        : `${months[first]}–${months[last]}`;
-  const takeHome = money(sum(estimateRows, (r) => r.net));
-  const setLimits = (patch) => change({ limits: { ...p.limits, ...patch } });
-  const linked = p.cats
-    .flatMap((cat, i) => cat.items.map((s, j) => ({ s, i, j })))
-    .filter(({ s }) => at(s, a).payroll);
-  const [extra, setExtra] = useState("");
-  const [group, setGroup] = useState(
-    p.cats.find((c) => c.name === "Insurance")?.name ?? p.cats[0]?.name ?? "",
-  );
-  const payrollGroup = p.cats.find((c) => c.name === group);
-  function addDeduction() {
-    const deduction = row(extra.trim());
-    deduction.base.payroll = true;
-    deduction.base.pre = true;
-    change({
-      cats: p.cats.map((c) =>
-        c.name === group ? { ...c, items: [...c.items, deduction] } : c,
-      ),
-    });
-    setExtra("");
-  }
-  function patchItem(i, j, changes) {
-    change({
-      cats: p.cats.map((c, k) =>
-        i !== k
-          ? c
-          : {
-              ...c,
-              items: c.items.map((s, n) =>
-                n === j ? update(s, a, b, changes) : s,
-              ),
-            },
-      ),
-    });
-  }
-  return (
-    <div className="income-form">
-      {setup ? (
-        <p className="muted">
-          Set your salary and payroll defaults and tax settings for {p.year}.
-          You can add month-specific salary and payroll amounts after setup.
-        </p>
-      ) : (
-        <div className="edit-summary">
-          <div>
-            <small>
-              {first < 0
-                ? "Estimated annual take-home pay"
-                : `${estimatePeriod} estimated take-home pay`}
-            </small>
-            <strong>{takeHome}</strong>
-          </div>
-          <Scope
-            compact
-            label="Salary & payroll deductions"
-            {...{ range, setRange }}
-          />
-          <small className="income-scope-note">
-            {a < 0
-              ? "Months without overrides use these salary and payroll defaults."
-              : "Values shown are for the first selected month. Salary and payroll amount edits apply to every selected month."}{" "}
-            Filing status, location, tax rates, and contribution limit settings
-            apply to the full plan year.
-          </small>
-        </div>
-      )}
-      <div className="grid">
-        <Num
-          label="Gross salary (annual rate)"
-          value={at(p.salary, a).amount}
-          onChange={(amount) =>
-            change({ salary: update(p.salary, a, b, { amount }) })
-          }
-        />
-        <Choice
-          label="Filing status"
-          value={p.status}
-          options={{
-            single: "Single",
-            married_filing_jointly: "Married filing jointly",
-            head_of_household: "Head of household",
-          }}
-          onChange={(status) => change({ status })}
-        />
-        <Choice
-          label="State"
-          value={p.state}
-          options={{
-            "": "Select state",
-            ...Object.fromEntries(
-              Object.entries(states).map(([k, v]) => [k, v.name]),
-            ),
-          }}
-          onChange={(state) => change({ state, city: "" })}
-        />
-        <Choice
-          label="City or municipality"
-          value={p.city}
-          options={{
-            "": "No locality selected",
-            None: "No local tax",
-            ...(p.state === "NY" ? { NYC: "New York City resident" } : {}),
-            ...(p.state === "PA"
-              ? { Philadelphia: "Philadelphia resident" }
-              : {}),
-            "Philadelphia work": "Philadelphia nonresident worker",
-          }}
-          onChange={(city) => change({ city })}
-        />
-      </div>
-      {a >= 0 && (
-        <button
-          className="link"
-          onClick={() => change({ salary: update(p.salary, a, b, null) })}
-        >
-          Restore yearly salary default for selected months
-        </button>
-      )}
-      <div className="between">
-        <h3>Payroll deductions</h3>
-        <button
-          aria-label="Payroll help"
-          aria-expanded={payrollHelp}
-          onClick={() => setPayrollHelp(!payrollHelp)}
-        >
-          <CircleHelp />
-        </button>
-      </div>
-      {payrollHelp && (
-        <div className="budget-help">
-          <p>
-            Percentages follow gross pay each month. Annual dollar amounts are
-            divided by 12. Edit a linked budget category to change tax
-            treatment.
-          </p>
-        </div>
-      )}
-      {linked.map(({ s, i, j }) => (
-        <PayrollAmount
-          key={`${i}-${j}`}
-          name={s.name}
-          value={at(s, a)}
-          gross={(at(p.salary, a).amount ?? 0) / 12}
-          patch={(v) => patchItem(i, j, v)}
-        />
-      ))}
-      <LimitNotice calc={calc} month={first === last ? first : -1} />
-      {calc.limits && (
-        <details>
-          <summary>
-            Contribution limits for {p.year} <ChevronDown />
-          </summary>
-          <p>
-            Traditional and Roth contributions share the applicable 401(k) or
-            IRA limit. The estimate assumes full-year eligibility and uses your
-            age and HSA coverage to estimate the limits.
-          </p>
-          <div className="grid limits-grid">
-            <Num
-              label="Age at year-end (optional)"
-              unit="#"
-              placeholder="No catch-up"
-              step={1}
-              max={120}
-              value={p.limits?.age}
-              onChange={(age) => setLimits({ age: age ?? undefined })}
-            />
-            <Choice
-              label="HSA coverage"
-              value={p.limits?.family ? "family" : "self"}
-              options={{ self: "Self-only", family: "Family" }}
-              onChange={(v) => setLimits({ family: v === "family" })}
-            />
-            <Num
-              label="Other annual HSA deposits, including employer"
-              value={p.limits?.otherHsa}
-              onChange={(v) => setLimits({ otherHsa: v ?? 0 })}
-            />
-          </div>
-          {Object.entries(calc.limits).map(([key, limit]) => (
-            <div className="between" key={key}>
-              <span>{accountNames[key]} planned / limit in this plan</span>
-              <b>
-                {money(
-                  sum(calc.rows, (r) =>
-                    sum(r.contributions, (s) =>
-                      s.account === key ? s.applied : 0,
-                    ),
-                  ),
-                )}{" "}
-                / {money(limit)}
-              </b>
-            </div>
-          ))}
-          <small>
-            Other HSA deposits reduce the HSA limit shown. These estimates do
-            not check earned income, Roth eligibility, or employer plan rules.
-          </small>
-        </details>
-      )}
-      <details>
-        <summary>
-          Add a pre-tax payroll deduction <ChevronDown />
-        </summary>
-        <p>
-          This creates a budget item for the full plan year. Set its amount
-          under Payroll deductions.
-        </p>
-        <div className="grid">
-          <label>
-            Deduction name
-            <input
-              placeholder="e.g. Medical premium"
-              maxLength={100}
-              value={extra}
-              onChange={(e) => setExtra(e.target.value)}
-            />
-          </label>
-          <Choice
-            label="Budget category"
-            value={group}
-            options={Object.fromEntries(p.cats.map((c) => [c.name, c.name]))}
-            onChange={setGroup}
-          />
-        </div>
-        <button
-          className="soft"
-          disabled={
-            !extra.trim() ||
-            !payrollGroup ||
-            hasName(
-              [...payrollGroup.items, ...(payrollGroup.removed ?? [])],
-              extra,
-            )
-          }
-          onClick={addDeduction}
-        >
-          Add deduction
-        </button>
-        {!payrollGroup && <p>Add a budget category first.</p>}
-        {payrollGroup && hasName(payrollGroup.removed ?? [], extra) && (
-          <p>Restore this subcategory from {group} in your budget.</p>
-        )}
-      </details>
-      {a >= 0 && (
-        <button
-          className="link"
-          onClick={() =>
-            change({
-              cats: p.cats.map((c) => ({
-                ...c,
-                items: c.items.map((s) =>
-                  at(s, a).payroll ? update(s, a, b, null) : s,
-                ),
-              })),
-            })
-          }
-        >
-          Restore defaults for the payroll items shown
-        </button>
-      )}
-      <details>
-        <summary>
-          Tax rates & coverage <ChevronDown />
-        </summary>
-        <p>
-          Enter an effective rate to override an estimate. Each manual rate
-          applies to the annual wage amount shown, before standard deductions.
-          Clear the rate to use the automatic estimate where available.
-        </p>
-        <div className="grid tax-grid">
-          {["Federal", "State", "Local"].map((name, i) => (
-            <Num
-              key={name}
-              label={`${name} · ${money(calc.bases[i])}`}
-              unit="%"
-              max={100}
-              placeholder={calc.modes[i]}
-              value={p.rates[i]}
-              onChange={(v) =>
-                change({ rates: p.rates.map((r, j) => (i === j ? v : r)) })
-              }
-            />
-          ))}
-        </div>
-        <p>
-          {calc.auto
-            ? "Automatic estimates cover federal income tax, Social Security, Medicare, all 50 states and DC, NYC residents, and Philadelphia wages. These single-earner W-2 estimates exclude special credits and state payroll programs. State estimates use single brackets for heads of household. Actual withholding can differ."
-            : `Automatic tax estimates are unavailable for ${p.year}. Enter effective income tax rates to include those taxes. Social Security and Medicare are excluded.`}
-        </p>
-      </details>
-      <div className="block">
-        <strong>{estimatePeriod} take-home estimate</strong>
-        {first >= 0 && (
-          <p className="muted">
-            This period’s taxes are its share of the full-year estimate.
-          </p>
-        )}
-        {[
-          "Gross pay",
-          "Payroll deductions",
-          ...["Federal", "State", "Local"].map(
-            (x, i) => `${x} · ${calc.modes[i]}`,
-          ),
-          ...["Social Security", "Medicare"].map((tax) =>
-            calc.auto ? tax : `${tax} · Excluded`,
-          ),
-        ].map((x, i) => (
-          <div key={x} className="between">
-            <span>{x}</span>
-            <span>
-              {money(
-                sum(estimateRows, (r) => [r.gross, r.payroll, ...r.taxes][i]),
-              )}
-            </span>
-          </div>
-        ))}
-        <div className="between total">
-          <b>Take-home pay</b>
-          <b>{takeHome}</b>
-        </div>
-        <Coverage calc={calc} />
-      </div>
-    </div>
   );
 }
 export function Coverage({ calc }) {
@@ -762,7 +521,7 @@ function CategoryBudget({ item, set, range, pay, month, total }) {
 function Allocation({ item, set, range, gross, remove, applied }) {
   const [a, b] = range,
     v = at(item, a);
-  const patch = (changes) => set(update(item, a, b, changes));
+  const patch = (changes) => set(updateSamePayrollSource(item, range, changes));
   return (
     <div className="allocation removable">
       {v.payroll ? (
@@ -796,67 +555,39 @@ function Allocation({ item, set, range, gross, remove, applied }) {
         <details className="item-settings">
           <summary>
             <SlidersHorizontal />{" "}
-            {v.payroll ? "Payroll" : v.pre ? "Pre-tax" : "Settings"}
+            {v.payroll ? "Paid via payroll" : v.pre ? "Pre-tax" : "Settings"}
             {(v.payroll || v.freq !== "monthly") && ` · ${money(applied)}/mo`}
             <span className="sr-only"> settings for {item.name}</span>
           </summary>
           <div className="settings-body">
-            <div className="grid">
+            {v.payroll && (
+              <p className="muted">
+                Manage the payroll link and tax treatment in Income & taxes.
+              </p>
+            )}
+            <div className="field-pair">
+              {!v.payroll && (
+                <Choice
+                  label="Tax treatment"
+                  value={v.pre ? "pre" : "post"}
+                  options={{ pre: "Pre-tax", post: "Post-tax" }}
+                  onChange={(v) => patch({ pre: v === "pre" })}
+                />
+              )}
               <Choice
-                label="Tax treatment"
-                value={v.pre ? "pre" : "post"}
-                options={{ pre: "Pre-tax", post: "Post-tax" }}
-                onChange={(v) => patch({ pre: v === "pre" })}
-              />
-              <Choice
-                label="Paid from"
-                value={v.payroll ? "payroll" : "direct"}
-                options={{ payroll: "Payroll", direct: "Take-home pay" }}
-                onChange={(source) =>
-                  patch(
-                    source === "payroll"
-                      ? { payroll: true }
-                      : {
-                          payroll: false,
-                          unit: "dollars",
-                          freq: v.freq,
-                          amount:
-                            v.unit === "percent" && v.amount !== null
-                              ? Number(
-                                  (
-                                    monthly(v, gross) *
-                                    (v.freq === "annual" ? 12 : 1)
-                                  ).toFixed(2),
-                                )
-                              : v.amount,
-                        },
-                  )
-                }
+                label="Annual limit group"
+                options={{ "": "None", ...accountNames }}
+                value={accountType(item)}
+                onChange={(account) => set({ ...item, account })}
               />
             </div>
-            <Choice
-              label="Annual limit group · all months"
-              options={{ "": "None", ...accountNames }}
-              value={accountType(item)}
-              onChange={(account) => set({ ...item, account })}
-            />
-            {v.pre &&
-              (v.payroll ? (
-                <label className="inline">
-                  <input
-                    type="checkbox"
-                    checked={v.fica}
-                    onChange={(e) => patch({ fica: e.target.checked })}
-                  />
-                  Exempt from Social Security and Medicare
-                </label>
-              ) : (
-                <Num
-                  label="Confirmed deductible amount per month"
-                  value={v.deductible}
-                  onChange={(x) => patch({ deductible: x ?? 0 })}
-                />
-              ))}
+            {v.pre && !v.payroll && (
+              <Num
+                label="Confirmed deductible amount per month"
+                value={v.deductible}
+                onChange={(x) => patch({ deductible: x ?? 0 })}
+              />
+            )}
             <button
               className="danger"
               aria-label={`Remove subcategory: ${item.name}`}
@@ -871,56 +602,6 @@ function Allocation({ item, set, range, gross, remove, applied }) {
       {a >= 0 && Object.keys(item.changes).some((m) => +m >= a && +m <= b) && (
         <button className="link" onClick={() => set(update(item, a, b, null))}>
           Restore default
-        </button>
-      )}
-    </div>
-  );
-}
-function CategoryMenu({ onRemove }) {
-  const [open, toggle] = useState(false);
-  const root = useRef(null);
-  const trigger = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    function dismiss(e) {
-      if (!root.current.contains(e.target)) toggle(false);
-    }
-    function escape(e) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        toggle(false);
-        trigger.current.focus();
-      }
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
-  return (
-    <div className="category-menu" ref={root}>
-      <button
-        ref={trigger}
-        aria-label="Category options"
-        aria-expanded={open}
-        onClick={() => toggle(!open)}
-      >
-        <Ellipsis />
-      </button>
-      {open && (
-        <button
-          className="danger"
-          onClick={() => {
-            toggle(false);
-            onRemove();
-          }}
-        >
-          <Trash2 />
-          Remove category
         </button>
       )}
     </div>
@@ -966,19 +647,16 @@ export function Category({ original, plan, m, save, close, remove }) {
       close={close}
       className="category-editor"
       tools={
-        <>
-          <button
-            aria-label="Budget help"
-            aria-expanded={help}
-            onClick={(event) => {
-              event.currentTarget.closest("dialog").scrollTop = 0;
-              showHelp(!help);
-            }}
-          >
-            <CircleHelp />
-          </button>
-          <CategoryMenu onRemove={() => confirm(true)} />
-        </>
+        <button
+          aria-label="Budget help"
+          aria-expanded={help}
+          onClick={(event) => {
+            event.currentTarget.closest("dialog").scrollTop = 0;
+            showHelp(!help);
+          }}
+        >
+          <CircleHelp />
+        </button>
       }
     >
       {confirming && (
@@ -1019,6 +697,11 @@ export function Category({ original, plan, m, save, close, remove }) {
             <b>Subcategories</b> add up to the budget. Clear all amounts to
             enter a category budget directly. Additions and removals apply to
             all of {plan.year} when saved. Restore items with Add.
+          </p>
+          <p>
+            To pay a subcategory through your paycheck, link it under Payroll
+            deductions in <b>Income &amp; taxes</b>. Subcategory edits apply to
+            months that use the same payment source as the first month selected.
           </p>
         </div>
       )}
@@ -1138,7 +821,15 @@ export function Category({ original, plan, m, save, close, remove }) {
         />
       ))}
       <div className="actions">
-        <button onClick={close}>Cancel</button>
+        <button
+          type="button"
+          className="danger category-remove"
+          aria-label="Remove category"
+          title="Remove category"
+          onClick={() => confirm(true)}
+        >
+          <Trash2 aria-hidden="true" />
+        </button>
         <button className="primary" onClick={() => save(cat)}>
           Save budget
         </button>
@@ -1146,7 +837,7 @@ export function Category({ original, plan, m, save, close, remove }) {
     </Modal>
   );
 }
-function GoalHelp({ label, children }) {
+export function FieldHelp({ label, children }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -1159,7 +850,7 @@ function GoalHelp({ label, children }) {
   }, [open]);
   return (
     <span
-      className="goal-help"
+      className="field-help"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
     >
@@ -1202,7 +893,7 @@ function GoalCard({ entry, year, month, onEdit }) {
       <div className="between goal-card-heading">
         <h3>{g.name}</h3>
         <div className="inline goal-card-tools">
-          <GoalHelp label={`Details for ${g.name}`}>
+          <FieldHelp label={`Details for ${g.name}`}>
             <span>Budget source: {source}</span>
             {reached !== undefined && (
               <span>Target reached in {goalMilestoneLabel(year, reached)}.</span>
@@ -1213,7 +904,7 @@ function GoalCard({ entry, year, month, onEdit }) {
                 {short > 0 && ` · ${exactMoney(short)} below pace`}
               </span>
             )}
-          </GoalHelp>
+          </FieldHelp>
           {onEdit && (
             <button
               type="button"
@@ -1322,8 +1013,8 @@ function GoalEditor({ owner, original, onSave, onRemove, onClose, onDirty }) {
               onChange={(e) => set({ ...goal, name: e.target.value })}
             />
           </label>
-          <div className="goal-form-pair">
-            <div className="goal-schedule">
+          <div className="field-pair">
+            <div className="schedule-mode">
               Schedule
               <div className="segments" role="group" aria-label="Schedule">
                 <button
@@ -1349,11 +1040,11 @@ function GoalEditor({ owner, original, onSave, onRemove, onClose, onDirty }) {
               onChange={(target) => set({ ...goal, target })}
             />
           </div>
-          <fieldset className="goal-period">
+          <fieldset className="date-period">
             <legend>
               Goal period <small className="muted">Both months count</small>
             </legend>
-            <div className="goal-form-pair">
+            <div className="field-pair">
               <label>
                 Start month
                 <input
@@ -1392,7 +1083,7 @@ function GoalEditor({ owner, original, onSave, onRemove, onClose, onDirty }) {
               </label>
             </div>
           </fieldset>
-          <div className="goal-form-pair">
+          <div className="field-pair">
             <Choice
               label="Budget category"
               value={goal.category}
@@ -1516,7 +1207,7 @@ export function Goals({ p, calc, today, plans, setup, changeGoals, onDirty }) {
         <div className="inline">
           <h2>Goal progress</h2>
           {hasProgress && (
-            <GoalHelp label="How goal progress is calculated">
+            <FieldHelp label="How goal progress is calculated">
               <span>
                 Monthly goals show one month. Deadline goals add up through the
                 selected month.
@@ -1525,7 +1216,7 @@ export function Goals({ p, calc, today, plans, setup, changeGoals, onDirty }) {
                 Progress uses recorded actuals where available and planned
                 amounts otherwise.
               </span>
-            </GoalHelp>
+            </FieldHelp>
           )}
         </div>
         <div className="inline">
