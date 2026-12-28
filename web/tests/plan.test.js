@@ -1,0 +1,308 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  create,
+  calculate,
+  budgetComparison,
+  copyYear,
+  monthly,
+  at,
+  update,
+  sum,
+  projection,
+  employerMatch,
+  plannedRetirement,
+  share,
+  states,
+} from "../lib/plan.js";
+import { encode, decode } from "../lib/backup.js";
+
+test("budget shares separate pre-tax, payroll and direct post-tax retirement contributions", () => {
+  const p = create(2027);
+  p.salary.base.amount = 120000;
+  p.rates = [0, 0, 0];
+  const items = p.cats[4].items;
+  items[0].base.amount = 700;
+  items[1].base.amount = 300;
+  items[2].base.amount = 100;
+  items[3].base.amount = 900;
+  items[3] = update(items[3], 1, 1, { amount: 1800 });
+  const { rows } = calculate(p);
+  const post = budgetComparison([rows[0]], "net");
+  assert.equal(post.income, 9000);
+  assert.equal(post.amounts[4], 900);
+  assert.equal(post.categories[4], "10%");
+  assert.equal(rows[0].allocated, 1000);
+  assert.equal(rows[0].cats[4].total, 2000);
+  assert.equal(budgetComparison([rows[0]], "gross").categories[4], "20%");
+  assert.equal(budgetComparison(rows, "net").amounts[4], 11700);
+});
+
+test("displayed shares round together and stay within 100% even when over budget", () => {
+  const p = create(2027);
+  p.rates = [0, 0, 0];
+  p.salary.base.amount = 72000;
+  for (const c of p.cats.slice(0, 5)) c.base.amount = 1000;
+  p.spends = [
+    { month: 0, name: "Trip", amount: 1000 },
+    { month: 1, name: "Repair", amount: 7000 },
+  ];
+  const { rows } = calculate(p);
+  for (const basis of ["net", "gross"]) {
+    for (const selection of [[rows[0]], [rows[1]], rows]) {
+      const report = budgetComparison(selection, basis);
+      const labels = [...report.categories, ...report.purchases];
+      assert.equal(
+        sum(labels, (x) => Math.round(parseFloat(x) * 10)),
+        selection === rows ? 944 : 1000,
+      );
+    }
+  }
+  const over = budgetComparison([rows[1]], "net");
+  assert.equal(over.over, true);
+  assert.equal(over.base, 12000);
+  assert.equal(over.purchases[0], "58.3%");
+  assert.equal(rows[1].left, -6000);
+  p.salary.base.amount = 0;
+  assert.equal(budgetComparison(calculate(p).rows, "net").categories[0], "—");
+});
+
+test("category percentages use gross or take-home pay independently of allocation order", () => {
+  const p = create(2026);
+  p.salary.base.amount = 120000;
+  p.salary = update(p.salary, 6, 11, { amount: 144000 });
+  p.cats[4].items[0].base.amount = 500;
+  p.cats[0] = update(p.cats[0], -1, -1, { unit: "gross", amount: 25 });
+  p.cats[1] = update(p.cats[1], -1, -1, { unit: "net", amount: 10 });
+  const { rows } = calculate(p);
+  assert.equal(rows[0].cats[0].total, 2500);
+  assert.equal(rows[6].cats[0].total, 3000);
+  for (const r of rows) {
+    assert.equal(r.cats[1].total, r.net * 0.1);
+    assert.equal(r.allocated, r.gross * 0.25 + r.net * 0.1);
+  }
+  assert.equal(
+    share(
+      sum(rows, (r) => r.cats[1].total),
+      sum(rows, (r) => r.net),
+    ),
+    "10%",
+  );
+  assert.equal(share(100, 0), "—");
+});
+
+test("percentage defaults survive dollar overrides, zero income and backups", () => {
+  const p = create(2026);
+  p.salary.base.amount = 96000;
+  p.salary = update(p.salary, 5, 5, { amount: 0 });
+  p.cats[0] = update(p.cats[0], -1, -1, { unit: "net", amount: 20 });
+  p.cats[0] = update(p.cats[0], 6, 8, { unit: "dollars", amount: 1500 });
+  const saved = decode(encode({ 2026: p }))[2026];
+  assert.deepEqual(saved, p);
+  const { rows } = calculate(saved);
+  assert.equal(rows[5].cats[0].total, 0);
+  assert.equal(rows[6].cats[0].total, 1500);
+  assert.equal(rows[9].cats[0].total, rows[9].net * 0.2);
+  p.cats[0].base.amount = 110;
+  assert.throws(() => decode(encode({ 2026: p })), /Category percentages/);
+});
+
+test("only the final 5% fits when the 401(k) limit is reached in December", () => {
+  const p = create(2026);
+  p.salary.base.amount = 120000;
+  const items = p.cats[4].items;
+  items[0] = update(items[0], -1, -1, { amount: 20, unit: "percent" });
+  items[0] = update(items[0], 0, 0, { amount: 40 });
+  const { rows, bases } = calculate(p);
+  assert.equal(rows[10].payroll, 2000);
+  assert.equal(rows[11].payroll, 500);
+  assert.equal(rows[11].payroll / rows[11].gross, 0.05);
+  assert.equal(rows[11].cats[4].total, 500);
+  assert.equal(bases[0], 95500);
+  assert.equal(bases[3], 120000);
+  assert.equal(items[0].base.amount, 20);
+  assert.equal(calculate(copyYear(p, 2027)).rows[11].payroll, 2000);
+});
+
+test("traditional and Roth share employee limits; HSA and IRA stop independently", () => {
+  const p = create(2026);
+  p.salary.base.amount = 240000;
+  const items = p.cats[4].items;
+  for (const [i, v] of [3000, 1000, 500, 500].entries())
+    items[i].base.amount = v;
+  items.find((s) => s.name === "HSA").base.amount = 1000;
+  const { rows, bases } = calculate(p);
+  assert.equal(rows[6].cats[4].items[0].applied, 375);
+  assert.equal(rows[6].cats[4].items[1].applied, 125);
+  assert.equal(rows[7].cats[4].cash, 500);
+  assert.equal(rows[8].cats[4].total, 0);
+  assert.equal(
+    rows[4].cats[4].items.find((s) => s.name === "HSA").applied,
+    400,
+  );
+  assert.equal(bases[3], 235600);
+  assert.equal(bases[0], 240000 - 4400 - 24500 * 0.75);
+  p.limits = { family: true, age: 61, otherHsa: 500 };
+  assert.deepEqual(calculate(p).limits, {
+    "401k": 35750,
+    ira: 8600,
+    hsa: 9250,
+  });
+});
+
+test("match applies per month to capped 401(k) deferrals only and stays out of pay", () => {
+  const p = create(2026);
+  p.salary.base.amount = 120000;
+  p.cats[4].items[0].base.amount = 4000;
+  p.cats[4].items[3].base.amount = 100;
+  const calc = calculate(p);
+  assert.equal(plannedRetirement(p, calc) * 12, 25700);
+  assert.equal(employerMatch(calc, p.retire), 0);
+  Object.assign(p.retire, {
+    matchRate: 50,
+    matchUpTo: 6,
+    age: 30,
+    end: 31,
+    growth: 0,
+  });
+  const match = employerMatch(calc, p.retire);
+  assert.equal(match, 6 * 300 + 250);
+  assert.equal(projection(p.retire, 1000, match).value.toFixed(2), "14050.00");
+  assert.deepEqual(calculate(p), calc);
+  assert.deepEqual(decode(encode({ 2026: p }))[2026], p);
+  assert.equal(employerMatch(calc, { ...p.retire, contribution: 0 }), 0);
+});
+
+test("raise and job loss reweight annual tax and preserve untouched inputs", () => {
+  const p = create(2026);
+  p.salary.base.amount = 60000;
+  p.salary = update(p.salary, 6, 11, { amount: 72000 });
+  p.rates = [10, 0, 0];
+  const { rows } = calculate(p);
+  assert.equal(
+    sum(rows, (r) => r.gross),
+    66000,
+  );
+  assert.equal(rows[6].taxes[0], 600);
+  p.salary = update(p.salary, 8, 9, { amount: 0 });
+  assert.equal(calculate(p).rows[8].net, 0);
+  assert.equal(at(p.salary, 10).amount, 72000);
+  const copy = copyYear(p, 2027);
+  assert.equal(at(copy.salary, 10).amount, 60000);
+  assert.equal(calculate(copy).auto, false);
+});
+
+test("weekly allocations retain explicit zero, restore and inherit defaults", () => {
+  const p = create(2026);
+  let groceries = p.cats[1].items[0];
+  groceries.base = { ...groceries.base, amount: 150, freq: "weekly" };
+  assert.equal(monthly(groceries.base), 650);
+  groceries = update(groceries, 11, 11, { amount: 800, freq: "monthly" });
+  p.cats[1].items[0] = groceries;
+  assert.equal(
+    sum(calculate(p).rows, (r) => r.allocated),
+    7950,
+  );
+  p.cats[1].base.amount = 0;
+  assert.equal(calculate(p).rows[11].allocated, 800);
+  assert.equal(monthly(at(update(groceries, 11, 11, null), 11)), 650);
+});
+
+test("401(k), payroll HSA, and direct deductible IRA have different tax bases", () => {
+  const p = create(2026);
+  p.salary.base.amount = 100000;
+  p.state = "TX";
+  const before = calculate(p);
+  assert.equal(before.totals[0].toFixed(2), "13170.00");
+  assert.equal(before.totals[3].toFixed(2), "6200.00");
+  const retirement = p.cats[4].items;
+  retirement[0].base.amount = 500;
+  retirement[2].base.amount = 200;
+  retirement[2].base.deductible = 100;
+  retirement.find((s) => s.name === "HSA").base.amount = 100;
+  const { bases, rows } = calculate(p);
+  assert.ok(Math.abs(bases[0] - 91600) < 0.001);
+  assert.ok(Math.abs(bases[3] - 98800) < 0.001);
+  assert.equal(rows[0].allocated, 200);
+  assert.equal(rows[0].payroll, 600);
+});
+
+test("2026 state, local and unavailable tax data", () => {
+  const p = create(2026);
+  p.salary.base.amount = 120000;
+  assert.equal(Object.keys(states).length, 51);
+  for (const state of Object.keys(states)) {
+    p.state = state;
+    assert.ok(Number.isFinite(calculate(p).rows[0].net));
+  }
+  p.city = "Philadelphia";
+  assert.equal(calculate(p).totals[2], 4485);
+  p.city = "NYC";
+  assert.equal(calculate(p).totals[2].toFixed(2), "4216.29");
+  assert.deepEqual(calculate(copyYear(p, 2027)).modes, [
+    "Excluded",
+    "Excluded",
+    "Excluded",
+  ]);
+});
+
+test("CSV round trip preserves complete plans, rejects invalid input", () => {
+  const p = create(2026, true);
+  p.goals[0].name = 'Vacation, "summer"';
+  p.salary = update(p.salary, 4, 5, { amount: 0 });
+  const book = { 2026: p, 2027: copyYear(p, 2027) };
+  const csv = encode(book);
+  assert.deepEqual(decode(csv), book);
+  assert.throws(() => decode(csv.replace("monthly", "hourly")), /Row 2/);
+  assert.throws(() => decode("other,file"));
+  assert.throws(() => decode("version,year,record,data"));
+  p.cats[0].items[1].name = p.cats[0].items[0].name.toUpperCase();
+  assert.throws(
+    () => decode(encode({ 2026: p })),
+    /Subcategory names must be unique/,
+  );
+});
+
+test("retirement scenario includes the planned amount once and honors zero overrides", () => {
+  const r = create(2026).retire;
+  r.growth = 0;
+  assert.equal(projection(r, 500).value, 210000);
+  r.contribution = 0;
+  assert.equal(projection(r, 500).value, 0);
+});
+test("payroll percentages track gross pay, monthly overrides and unpaid months", () => {
+  const p = create(2026);
+  p.salary.base.amount = 96000;
+  p.salary = update(p.salary, 6, 11, { amount: 120000 });
+  p.salary = update(p.salary, 10, 10, { amount: 0 });
+  const items = p.cats[4].items;
+  items[0] = update(items[0], -1, -1, {
+    unit: "percent",
+    freq: "annual",
+    amount: 7.5,
+  });
+  items[0] = update(items[0], 11, 11, { freq: "monthly", amount: 10 });
+  const { rows, bases } = calculate(p);
+  assert.equal(rows[0].payroll, 600);
+  assert.equal(rows[6].payroll, 750);
+  assert.equal(rows[10].payroll, 0);
+  assert.equal(rows[11].payroll, 1000);
+  assert.equal(rows[11].cats[4].total, 1000);
+  assert.equal(rows[11].allocated, 0);
+  assert.equal(bases[0], 90400);
+  assert.equal(bases[3], 98000);
+  assert.deepEqual(decode(encode({ 2026: p }))[2026], p);
+  items[0].base.amount = 101;
+  assert.throws(() => decode(encode({ 2026: p })), /Percentages require/);
+});
+
+test("annual payroll dollars and post-tax percentages use separate tax treatment", () => {
+  const p = create(2026);
+  p.salary.base.amount = 96000;
+  const items = p.cats[4].items;
+  items[0] = update(items[0], -1, -1, { freq: "annual", amount: 1200 });
+  items[1] = update(items[1], -1, -1, { unit: "percent", amount: 5 });
+  const { rows, bases } = calculate(p);
+  assert.equal(rows[0].payroll, 500);
+  assert.equal(bases[0], 94800);
+});
