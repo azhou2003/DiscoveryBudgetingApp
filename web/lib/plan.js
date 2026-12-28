@@ -46,7 +46,6 @@ export const money = (n) =>
       });
 export function monthly(v, gross = 0) {
   if (v.unit === "surplus") return 0;
-  // Annual percentages follow each month's share of annual gross pay.
   if (v.payroll && v.unit === "percent") return gross * ((v.amount ?? 0) / 100);
   return (
     (v.amount ?? 0) * { weekly: 52 / 12, monthly: 1, annual: 1 / 12 }[v.freq]
@@ -604,8 +603,6 @@ function calculatePass(p, targets) {
       return bases[j] ? (v * r.bases[j]) / bases[j] : 0;
     });
     r.net = r.gross - r.payroll - sum(r.taxes);
-    // Only payroll and taxes determine the available budget. All categories use
-    // the same base, regardless of the order in which money was allocated.
     r.cats = p.cats.map((c, i) =>
       allocation(c, m, r.entries[i], r, targets[m]),
     );
@@ -651,8 +648,7 @@ export function calculate(p) {
   p = separateShares(p);
   let targets = months.map(() => new Map());
   const pools = months.map(() => ({ input: 0 }));
-  // A payroll surplus can change taxes, net-based budgets and annual caps.
-  // Recalculate the year until the requested amounts settle to the cent.
+  // Recalculate payroll, taxes, and budgets together until the split settles.
   for (let pass = 0; pass < 32; pass++) {
     const result = calculatePass(p, targets);
     let changed = false;
@@ -667,10 +663,9 @@ export function calculate(p) {
       )
         return split.targets;
       changed = true;
-      // A payroll share reduces net pay, which reduces budgets based on net
-      // pay and frees up more surplus. Near 100% this can take hundreds of
-      // passes. Estimate the fixed point from two successive pool values;
-      // always verify it with the real tax, cap and rounding calculations.
+      // Payroll shares can free up more surplus by reducing budgets based on
+      // take-home pay. Extrapolate slow convergence, then verify through a
+      // full pass that includes taxes, caps, and rounding.
       const { input, previous, output } = pools[m];
       const delta = previous === undefined ? 0 : input - previous;
       const slope =

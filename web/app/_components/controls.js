@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Choice from "./choice";
-import { goalAmounts } from "../lib/actuals";
-import { deadlineDate, deadlineLabel, monthlyGoal } from "../lib/goals";
+import { goalAmounts } from "../../lib/actuals";
+import { deadlineDate, deadlineLabel, monthlyGoal } from "../../lib/goals";
 export { Choice };
 import {
   X,
@@ -33,7 +33,7 @@ import {
   addItem,
   hasName,
   isItemized,
-} from "../lib/plan";
+} from "../../lib/plan";
 
 export function Modal({ title, close, children, tools, className }) {
   const ref = useRef();

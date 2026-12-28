@@ -1,7 +1,19 @@
-# Discovery
+# Discovery web app
 
-Use `web` as the Next.js project root. Run `npm ci`, `npm test`, `npm run dev`.
-Financial records live in IndexedDB on the current origin. Back up before clearing browser data or switching origins. CSV files are unencrypted.
+See the [repository README](../README.md) for setup and Vercel settings. Run tests with `npm test` from this directory.
+
+## Code map
+
+| Path | Responsibility |
+| --- | --- |
+| `app/page.js` | Workspace, onboarding, navigation, and loading/saving plans in IndexedDB |
+| `app/_components/` | Budget, income, actuals, goals, retirement, and shared UI |
+| `lib/plan.js` | Plan defaults, yearly rollover, calculations for pay, budgets, surplus, and retirement |
+| `lib/actuals.js`, `lib/goals.js`, `lib/wraps.js` | Actuals inheritance, goal progress, and annual reporting |
+| `lib/backup.js` | CSV format, validation, and import compatibility |
+| `tests/` | Calculation, migration, and backup regression tests |
+
+The plan stores inputs and overrides; it does not store derived totals. Actuals are separate from the plan and feed reports and goals. Income stays staged until explicitly confirmed, and retirement scenarios do not change the budget.
 
 ## CSV v1
 

@@ -16,7 +16,6 @@ import {
   Music,
   GraduationCap,
   Sparkles,
-  Trash2,
   Split,
   CircleHelp,
   X,
@@ -38,7 +37,7 @@ import {
   calculate,
   splitAt,
   setSplit,
-} from "../lib/plan";
+} from "../../lib/plan";
 import {
   Num,
   Choice,
@@ -48,6 +47,7 @@ import {
   LimitNotice,
   Scope,
 } from "./controls";
+import SpendEditor from "./spend-editor";
 
 const icons = {
   Housing: House,
@@ -62,57 +62,6 @@ const icons = {
   Entertainment: Music,
   Education: GraduationCap,
 };
-export function SpendEditor({ existing, month, save, close }) {
-  const [name, rename] = useState(existing?.name ?? "");
-  const [amount, setAmount] = useState(existing?.amount ?? null);
-  return (
-    <Modal title="Spontaneous spend" close={close}>
-      <p>
-        Recorded once in {months[month]} as unplanned spending. You can go over
-        budget.
-      </p>
-      <label>
-        What was it?
-        <input
-          autoFocus
-          maxLength={100}
-          placeholder="Birthday gift, weekend trip…"
-          value={name}
-          onChange={(e) => rename(e.target.value)}
-        />
-      </label>
-      <Num
-        label="Amount spent"
-        value={amount}
-        onChange={setAmount}
-        step={0.01}
-      />
-      <div className="actions">
-        {existing ? (
-          <button className="danger" onClick={() => save(null)}>
-            <Trash2 />
-            Remove
-          </button>
-        ) : (
-          <button onClick={close}>Cancel</button>
-        )}
-        <button
-          className="primary"
-          disabled={!name.trim() || Math.round(amount * 100) <= 0}
-          onClick={() =>
-            save({
-              name: name.trim(),
-              amount: Math.round(amount * 100) / 100,
-              month,
-            })
-          }
-        >
-          {existing ? "Save changes" : "Add spend"}
-        </button>
-      </div>
-    </Modal>
-  );
-}
 function SplitEditor({ plan, m, annual, save, close }) {
   const [cats, stage] = useState(plan.cats);
   const destinations = cats.flatMap((c, i) =>

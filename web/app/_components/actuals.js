@@ -21,12 +21,12 @@ import {
   PiggyBank,
   Trophy,
 } from "lucide-react";
-import { analyze, goalAmounts, recordActual } from "../lib/actuals";
-import { deadlineLabel, goalProgress } from "../lib/goals";
-import { yearWraps } from "../lib/wraps";
-import { months, share, sum, exactMoney as format } from "../lib/plan";
+import { analyze, goalAmounts, recordActual } from "../../lib/actuals";
+import { deadlineLabel, goalProgress } from "../../lib/goals";
+import { yearWraps } from "../../lib/wraps";
+import { months, share, sum, exactMoney as format } from "../../lib/plan";
 import { Num } from "./controls";
-import { SpendEditor } from "./dashboard";
+import SpendEditor from "./spend-editor";
 
 function Difference({ row, contributions }) {
   const d = row.difference;

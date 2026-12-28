@@ -20,7 +20,7 @@ export default function Choice({
   const selected = entries.findIndex(([key]) => key === String(value));
   const open = active !== null;
 
-  // The top layer keeps the list above sticky actions and inside modal dialogs.
+  // A top-layer popover stays above sticky actions and works inside dialogs.
   function show(index = Math.max(0, selected)) {
     trigger.current.focus({ preventScroll: true });
     menu.current.showPopover();
@@ -57,7 +57,8 @@ export default function Choice({
       if (event.target !== list) position();
     }
     function dismiss(event) {
-      if (!button.contains(event.target) && !list.contains(event.target)) close();
+      if (!button.contains(event.target) && !list.contains(event.target))
+        close();
     }
     position();
     document.addEventListener("pointerdown", dismiss);

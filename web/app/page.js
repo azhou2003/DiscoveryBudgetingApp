@@ -24,11 +24,11 @@ import {
   moveHsa,
 } from "../lib/plan";
 import { decode, encode } from "../lib/backup";
-import { Modal, Income, IncomeReview, Goals } from "./controls";
-import { Budget, Retirement } from "./dashboard";
-import Actuals from "./actuals";
-import Choice from "./choice";
-import Scenery from "./scenery";
+import { Modal, Income, IncomeReview, Goals } from "./_components/controls";
+import { Budget, Retirement } from "./_components/dashboard";
+import Actuals from "./_components/actuals";
+import Choice from "./_components/choice";
+import Scenery from "./_components/scenery";
 
 const storageKey = "discovery-v1";
 const views = ["Budget", "Income", "Goals", "Retirement"];

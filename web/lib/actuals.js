@@ -31,7 +31,6 @@ export function goalAmounts(plan, calc, goal) {
   if (!category) return null;
   if (goal.subcategory) {
     const item = category.items.findIndex((s) => s.name === goal.subcategory);
-    // Removed items pause the goal until restored.
     if (item < 0) return null;
     return calc.rows.map((r, m) =>
       round(
@@ -120,8 +119,8 @@ export function analyze(plan, calc, contributions = false) {
     });
   const report = { ...summarize(periods), periods, totals };
   if (!contributions) {
-    // Spending includes purchases deducted from pay. Add those back to
-    // take-home pay so they count once, including any actuals adjustments.
+    // Add back payroll expenses before subtracting actual spending so those
+    // expenses are counted only once.
     report.takeHome = round(sum(calc.rows, (row) => row.net));
     report.payrollSpending = round(
       sum(calc.rows, (row) =>
