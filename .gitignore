@@ -1,7 +1,10 @@
 env/
 .env
-*.csv
+*.[cC][sS][vV]
 __pycache__/
 sample/
 venv/
 resources/
+.DS_Store
+/requirements.md
+/design/

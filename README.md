@@ -1,156 +1,28 @@
-# Discovery Budgeting App
+# Discovery
 
-A Python-based desktop budgeting application that helps users analyze personal spending habits, compare them against public benchmarks (BLS/Census), and track adherence to budget goals. Designed to support multiple banks, provide weekly insights, and eventually integrate smart budget planning tools.
+Discovery is a local-first budgeting and retirement planner. Estimate take-home pay, plan monthly spending and savings, record actuals, and review how the year went.
 
----
+## Run locally
 
-## Project Structure
+Use Node.js 22 and npm:
 
-```
-budgeting_app/
-├── main.py                    # Entry point (initializes CLI/UI, runs processing)
-├── README.md
-├── requirements.txt
-├── .env                       # Environment variables (e.g., API keys)
-│
-├── data/                      # Static or downloaded data (e.g., BLS/Census JSON)
-├── resources/                 # Actual transaction data (e.g., Discover CSV exports)
-├── budgeting/                 # Core business logic for processing and analysis
-├── models/                    # Future ML/statistical modules
-├── ui/                        # UI logic (PyQt planned)
-├── tests/                     # Unit and integration tests
-└── utils/                     # Shared helpers/utilities (e.g., plotting functions)
+```sh
+cd web
+npm ci
+npm run dev
 ```
 
----
+Open [localhost:3000](http://localhost:3000). Run `npm test` and `npm run build` from `web/` before opening a pull request.
 
-## Features
+## Deploy to Vercel
 
-* Modular desktop GUI with separate tabs for Transactions, Trends, BLS Comparison, and Budget Management
-* Import and parse credit card statements from multiple banks (e.g., Discover, others extensible)
-* Weekly spending aggregation by category across all selected accounts
-* Comparison against BLS Consumer Expenditure Survey (CES) benchmark data
-* Visual plots of weekly spending with user and BLS averages, including budget overlays
-* Set, track, and compare budgets for each category
-* Save and load budget configurations
-* Extensible, modular design to support future features and additional data sources
+Import this repository as a **Next.js** project, set **Root Directory** to `web`, and select **Node.js 22.x**. Keep the default build and output settings. Discovery needs no environment variables or database. Set the production branch to `main` and use a preview deployment to verify setup, saving across a reload, and CSV import/export before promoting to production.
 
----
+For `discovery.anjiezhou.dev`, add the domain in the Vercel project and use the DNS record Vercel supplies. Browser data is stored separately for each origin: use a CSV backup to move a plan from localhost or a preview URL to production.
 
-## Roadmap
+## Repository map
 
-### 1. Foundational Features
+- [`web/`](web/README.md) — Next.js app, financial calculations, tests, and backup format.
+- [`legacy/`](legacy/README.md) — archived Python/PyQt prototype, separate from the deployment.
 
-- **Multi-bank Support**
-  - Implement a common transaction interface (e.g., Chase, Bank of America, Wells Fargo, Citi, Capital One, American Express, etc.)
-
-- **Category Grouping and Naming**
-  - Add ability to group similar categories (especially when importing from different banks)
-  - Let users choose preferred category names when merging/grouping across sources
-
-- **BLS Data Integration**
-  - Create clear instructions for acquiring BLS Consumer Expenditure Survey data and converting it to JSON
-  - Implement a CLI tool or in-app utility to convert raw BLS data (CSV or Excel) to the required JSON format
-
-- **BLS Category Mapping**
-  - Provide a user-friendly tool for managing `bls_mappings` (mapping your transaction categories to BLS categories)
-
-
-### 2. Core Budgeting Capabilities
-
-- **Budget Planning and Management**
-  - Set an overall budget
-  - Use a model to suggest optimal budgets by category based on spending patterns or user-defined goals
-  - Add smart features like alerts, visualizations, and tailored recommendations
-
-
-### 3. Interface and Usability Improvements
-
-- **Desktop GUI Refinement**
-  - Refine layout with improved icons, spacing, and visual consistency
-  - Add tooltips, onboarding/help dialogs, and in-app documentation
-  - Enhance layout behavior and theme support:
-    - Responsive resizing
-    - Dark mode 
-  - Add loading indicators and error messages for file operations
-  - Make tables sortable and filterable
-  - Add context menus (e.g., right-click actions on transactions)
-
-
-### 4. Data Enhancements
-
-- **External Data Integration**
-  - Integrate live BLS and Census APIs
-  - Enable regional spending comparisons using FIPS codes and filters
-
-### 5. Future Directions
-
-- **Smart Insights & Predictions**
-  - Forecast future spending
-  - Generate AI-powered budgeting tips and insights
-
-
----
-
-## Development
-
-### Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### Run analyzer from CLI
-
-```bash
-python main.py
-```
-
-### Run tests
-
-```bash
-pytest tests/
-```
-
-### How to Use
-
-* In the `data/` directory, you will need to include a JSON file that maps BLS Consumer Expenditure Survey categories to their corresponding annual spending values. This is used for comparison against your own data.
-* In the `resources/` directory, place your transaction history (CSV format) downloaded from Discover for the period you want to analyze.
-
----
-
-## Environment Variables
-
-Configure a `.env` file with:
-
-```
-BLS_API_KEY=your_bls_key_here
-CENSUS_API_KEY=your_census_key_here
-```
-
----
-
-## License
-
-MIT License
-
-Copyright (c) 2023 azhou2003
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
+Financial records stay in the current browser’s IndexedDB. CSV backups contain unencrypted financial data. Tax and retirement projections are planning estimates.
