@@ -59,7 +59,8 @@ button,
 summary {
   cursor: pointer;
 }
-button {
+button,
+.github-link {
   background: none;
   border: 1px solid transparent;
   padding: 9px 13px;
@@ -78,10 +79,12 @@ button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-button:enabled:hover {
+button:enabled:hover,
+.github-link:hover {
   background: #153d350e;
 }
-button:enabled:active {
+button:enabled:active,
+.github-link:active {
   transform: translateY(1px);
 }
 :focus-visible {
@@ -135,6 +138,9 @@ header {
 }
 header > .shell {
   min-height: 82px;
+}
+.github-link {
+  color: inherit;
 }
 nav {
   gap: 3px;
@@ -792,6 +798,9 @@ summary,
   }
   .brand {
     font-size: 21px;
+  }
+  .header-actions {
+    gap: 4px;
   }
   .hero {
     grid-template-columns: 1fr;
