@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChevronDown,
   Database,
+  Github,
   Plus,
 } from "lucide-react";
 import {
@@ -336,21 +337,23 @@ export default function Page() {
             <Compass />
             Discovery
           </div>
-          {p && !draft ? (
-            <>
-              <nav>
-                {views.map((v, i) => (
-                  <button
-                    key={v}
-                    className={view === i ? "active" : ""}
-                    aria-current={view === i ? "page" : undefined}
-                    onClick={() => navigate(i)}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </nav>
-              <div className="inline">
+          {p && !draft && (
+            <nav>
+              {views.map((v, i) => (
+                <button
+                  key={v}
+                  className={view === i ? "active" : ""}
+                  aria-current={view === i ? "page" : undefined}
+                  onClick={() => navigate(i)}
+                >
+                  {v}
+                </button>
+              ))}
+            </nav>
+          )}
+          <div className="inline header-actions">
+            {p && !draft ? (
+              <>
                 <Choice
                   compact
                   label="Plan year"
@@ -374,11 +377,21 @@ export default function Page() {
                 >
                   <Database />
                 </button>
-              </div>
-            </>
-          ) : draft ? (
-            <button onClick={() => leave(exit)}>Cancel setup</button>
-          ) : null}
+              </>
+            ) : draft ? (
+              <button onClick={() => leave(exit)}>Cancel setup</button>
+            ) : null}
+            <a
+              className="github-link"
+              href="https://github.com/azhou2003/DiscoveryBudgetingApp"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub repository (opens in a new tab)"
+              title="GitHub repository"
+            >
+              <Github aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </header>
       {!p ? (
