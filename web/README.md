@@ -1,6 +1,6 @@
 # Discovery web app
 
-See the [repository README](../README.md) for setup and Vercel settings. Run tests with `npm test` from this directory.
+This directory contains the Next.js app that runs Discovery's budgeting workspace in the browser. The [repository README](../README.md) covers the project, local development, and deployment.
 
 ## Code map
 

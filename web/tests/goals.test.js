@@ -11,6 +11,13 @@ import { goalAmounts } from "../lib/actuals.js";
 import { deadlineDate, goalProgress, monthlyGoal } from "../lib/goals.js";
 import { encode, decode } from "../lib/backup.js";
 
+const savingsGoal = {
+  name: "Emergency fund",
+  category: "Savings",
+  target: 900,
+  deadline: "",
+};
+
 test("monthly goal cards show cumulative progress, cent shortfalls and stop at the deadline", () => {
   const g = { deadline: "2026-03-01", target: 100 };
   const amounts = [33.33, 33.33, 33.33, 200, ...Array(8).fill(0)];
@@ -27,7 +34,8 @@ test("monthly goal cards show cumulative progress, cent shortfalls and stop at t
 });
 
 test("subcategory goals isolate actuals including zero, inherit blanks and resume after restoration", () => {
-  const p = create(2026, true);
+  const p = create(2026);
+  p.goals.push(savingsGoal);
   const index = p.cats.findIndex((c) => c.name === "Savings");
   const [item, other] = p.cats[index].items;
   item.base.amount = 150;
@@ -56,9 +64,10 @@ test("subcategory goals isolate actuals including zero, inherit blanks and resum
 });
 
 test("actuals override plans and later contributions cannot erase a missed deadline", () => {
-  const p = create(2026, true);
-  const g = { ...p.goals[0], deadline: "2026-02-12", target: 1000 };
+  const p = create(2026);
+  const g = { ...savingsGoal, deadline: "2026-02-12", target: 1000 };
   const savings = p.cats.find((c) => c.name === g.category);
+  savings.items[0].base.amount = 750;
   for (const item of savings.items) item.actuals = { 0: 0 };
   const values = goalAmounts(p, calculate(p), g);
   const missed = goalProgress(g, p.year, values);
@@ -90,10 +99,11 @@ test("future deadlines measure progress against the year-end pace", () => {
 });
 
 test("backups accept real calendar dates and old months, and expired goals stay behind", () => {
-  const p = create(2028, true);
+  const p = create(2028);
   p.goals.push(
+    savingsGoal,
     ...["2028-02-29", "2029-04"].map((deadline) => ({
-      ...p.goals[0],
+      ...savingsGoal,
       deadline,
     })),
   );
