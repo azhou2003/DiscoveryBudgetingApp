@@ -179,7 +179,8 @@ test("savings shortfalls stay separate, use capped amounts and never change plan
 });
 
 test("actuals survive CSV, reject negatives, and reset at rollover", () => {
-  const p = create(2026, true);
+  const p = create(2026);
+  p.cats[0].items[0].actuals = { 0: 1200 };
   p.cats[0] = recordActual(p.cats[0], 11, -1, 0);
   assert.deepEqual(decode(encode({ 2026: p }))[2026], p);
   const next = copyYear(p, 2027);

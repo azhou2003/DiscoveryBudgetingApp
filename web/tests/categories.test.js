@@ -37,7 +37,15 @@ test("itemized amounts replace direct budgets per month and only overall excess 
 });
 
 test("removing and restoring a category preserves goals, overrides and actuals", () => {
-  const p = create(2026, true);
+  const p = create(2026);
+  p.salary.base.amount = 60000;
+  p.goals.push({
+    name: "Emergency fund",
+    target: 900,
+    deadline: "",
+    category: "Savings",
+  });
+  p.cats[5].items[0].base.amount = 750;
   p.cats[5].items[0].actuals = { 0: 25 };
   p.cats[5] = update(p.cats[5], 1, 1, { amount: 100 });
   const original = structuredClone(p.cats[5]);
@@ -64,7 +72,9 @@ test("removing and restoring a category preserves goals, overrides and actuals",
 });
 
 test("removed payroll items leave take-home calculations until restored", () => {
-  const p = create(2026, true);
+  const p = create(2026);
+  p.salary.base.amount = 60000;
+  p.cats[4].items[0].base.amount = 600;
   p.cats[4] = removeItem(p.cats[4], 0);
   assert.equal(calculate(p).rows[0].payroll, 0);
   const saved = decode(encode({ 2026: p }))[2026];
@@ -91,7 +101,7 @@ test("missing templates and custom entries can coexist", () => {
 });
 
 test("a plan with every category removed still round trips", () => {
-  let p = create(2026, true);
+  let p = create(2026);
   while (p.cats.length) p = { ...p, ...removeCategory(p, 0) };
   const saved = decode(encode({ 2026: p }))[2026];
   assert.equal(availableCategories(saved).length, 16);

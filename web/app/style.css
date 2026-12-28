@@ -480,12 +480,6 @@ progress::-webkit-progress-value {
 p.warn {
   margin: 10px 0;
 }
-.demo {
-  background: #ffebc9;
-  border-radius: 14px;
-  padding: 5px 14px;
-  margin-bottom: 22px;
-}
 footer {
   margin-top: 36px;
   border-top: 1px solid var(--line);

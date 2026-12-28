@@ -285,58 +285,20 @@ export function moveHsa(plan) {
   else (target.removed ??= []).push(hsa);
   return next;
 }
-export function create(year, sample = false) {
-  const cats = Object.keys(groups).map(template);
-  if (sample) {
-    [null, null, 380, 220, null, null, 140, 90, null, null, 150].forEach(
-      (v, i) => (cats[i].base.amount = v),
-    );
-    cats[0].items[0].base.amount = 1850;
-    cats[1].items[0].base.amount = 450;
-    cats[1].items[1].base.amount = 200;
-    cats[4].items[0].base.amount = 600;
-    cats[5].items[0].base.amount = 750;
-    cats[1].items[0].actuals = {
-      0: 390,
-      1: 420,
-      2: 475,
-      3: 410,
-      4: 430,
-      5: 421,
-    };
-    cats[1].items[1].actuals = {
-      0: 140,
-      1: 240,
-      2: 230,
-      3: 180,
-      4: 165,
-      5: 130,
-    };
-    cats[2].items[0].actuals = {
-      0: 480,
-      1: 318,
-      2: 460,
-      3: 365,
-      4: 420,
-      5: 350,
-    };
-    cats[3].actuals = { 0: 185, 1: 265, 2: 235, 3: 170, 4: 180, 5: 175 };
-  }
+export function create(year) {
   return {
     year,
-    cats,
-    salary: row("Annual salary", sample ? 96000 : null),
-    state: sample ? "TX" : "",
-    city: sample ? "None" : "",
+    cats: Object.keys(groups).map(template),
+    salary: row("Annual salary"),
+    state: "",
+    city: "",
     status: "single",
     rates: [null, null, null],
-    goals: sample
-      ? [{ name: "Rainy day", target: 900, deadline: "", category: "Savings" }]
-      : [],
+    goals: [],
     retire: {
       age: 30,
       end: 65,
-      balance: sample ? 40000 : 0,
+      balance: 0,
       contribution: null,
       growth: 6,
       inflation: 2.5,

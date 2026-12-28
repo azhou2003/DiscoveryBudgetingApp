@@ -1,28 +1,34 @@
 # Discovery
 
-Discovery is a local-first budgeting and retirement planner. Estimate take-home pay, plan monthly spending and savings, record actuals, and review how the year went.
+Discovery is a local-first budgeting app by Anjie Zhou. It estimates take-home pay, helps you build a monthly budget and track savings goals, and lets you compare actual spending with your plan. An annual review shows how your spending and savings added up over the year.
 
-## Run locally
+Plans are saved in the browser's IndexedDB. Discovery has no accounts or server-side storage for financial records. CSV import and export let you back up your plan or move it to another browser. Tax and retirement projections are planning estimates.
 
-Use Node.js 22 and npm:
+## Tech stack
+
+Discovery uses Next.js 16 (App Router), React 19, JavaScript, and CSS. `idb-keyval` handles browser persistence, Papa Parse and Zod handle CSV parsing and validation, and `us-tax-data` supplies tax tables. The project uses Node.js 22 and npm.
+
+## Repository structure
+
+| Path | Contents |
+| --- | --- |
+| [`web/app/`](web/app/) | Landing page, onboarding, budgeting workspace, and UI components |
+| [`web/lib/`](web/lib/) | Budget, tax, and retirement calculations, annual reports, and CSV backups |
+| [`web/tests/`](web/tests/) | Tests for calculations, plan changes, and backup compatibility |
+| [`legacy/`](legacy/) | Archived Python/PyQt desktop prototype |
+
+The [web app notes](web/README.md) document plan behavior, the CSV format, and the scope of financial estimates.
+
+## Deployment
+
+Discovery targets Vercel for production, with `discovery.anjiezhou.dev` as the custom domain. The deployment uses the Next.js preset, `web` as its root directory, Node.js 22.x, and `main` as its production branch. The default Next.js build requires no environment variables or external database.
+
+## Local development
 
 ```sh
 cd web
 npm ci
-npm run dev
+npm run dev -- --port 3147
 ```
 
-Open [localhost:3000](http://localhost:3000). Run `npm test` and `npm run build` from `web/` before opening a pull request.
-
-## Deploy to Vercel
-
-Import this repository as a **Next.js** project, set **Root Directory** to `web`, and select **Node.js 22.x**. Keep the default build and output settings. Discovery needs no environment variables or database. Set the production branch to `main` and use a preview deployment to verify setup, saving across a reload, and CSV import/export before promoting to production.
-
-For `discovery.anjiezhou.dev`, add the domain in the Vercel project and use the DNS record Vercel supplies. Browser data is stored separately for each origin: use a CSV backup to move a plan from localhost or a preview URL to production.
-
-## Repository map
-
-- [`web/`](web/README.md) — Next.js app, financial calculations, tests, and backup format.
-- [`legacy/`](legacy/README.md) — archived Python/PyQt prototype, separate from the deployment.
-
-Financial records stay in the current browser’s IndexedDB. CSV backups contain unencrypted financial data. Tax and retirement projections are planning estimates.
+The development app is available at [127.0.0.1:3147](http://127.0.0.1:3147). `npm test` runs the test suite, and `npm run build` creates a production build.
