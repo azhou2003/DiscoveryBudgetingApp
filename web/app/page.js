@@ -165,7 +165,6 @@ function download(plans) {
 export default function Page() {
   const [book, save] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [demo, tryDemo] = useState(false);
   const [step, next] = useState(0);
   const [goalDraft, setGoalDraft] = useState(false);
   const [incomeDraft, stageIncome] = useState(null);
@@ -241,7 +240,6 @@ export default function Page() {
     else action();
   }
   const m = month === -1 ? today.getMonth() : month;
-  const wizard = draft && !demo;
   const startYear = Math.min(
     2199,
     Math.max(current, ...Object.keys(book).map(Number)) + 1,
@@ -268,20 +266,18 @@ export default function Page() {
     if (draft) setDraft(changed);
     else persist({ ...book, [year]: changed });
   }
-  function start(y, sample = false) {
+  function start(y) {
     setBudgetView("Plan");
     const prior = book[y - 1] ?? book[year];
-    setDraft(prior ? copyYear(prior, y) : create(y, sample));
+    setDraft(prior ? copyYear(prior, y) : create(y));
     next(0);
     show(0);
     select(y === current ? today.getMonth() : 0);
-    tryDemo(sample);
     open("");
   }
   function exit() {
     setBudgetView("Plan");
     setDraft(null);
-    tryDemo(false);
     next(0);
     show(0);
     open("");
@@ -329,7 +325,7 @@ export default function Page() {
             <Compass />
             Discovery
           </div>
-          {p && !wizard ? (
+          {p && !draft ? (
             <>
               <nav>
                 {views.map((v, i) => (
@@ -348,13 +344,9 @@ export default function Page() {
                   compact
                   label="Plan year"
                   value={year}
-                  disabled={demo}
                   options={{
                     ...Object.fromEntries(
-                      Object.keys(demo ? { [p.year]: 1 } : book).map((y) => [
-                        y,
-                        y,
-                      ]),
+                      Object.keys(book).map((y) => [y, y]),
                     ),
                     ...(newYears.length ? { new: "+ New year" } : {}),
                   }}
@@ -373,13 +365,9 @@ export default function Page() {
                 </button>
               </div>
             </>
-          ) : wizard ? (
+          ) : draft ? (
             <button onClick={() => leave(exit)}>Cancel setup</button>
-          ) : (
-            <button className="outline" onClick={() => start(current, true)}>
-              Try a sample plan <ArrowRight />
-            </button>
-          )}
+          ) : null}
         </div>
       </header>
       {!p ? (
@@ -387,15 +375,15 @@ export default function Page() {
           <div className="shell hero">
             <Scenery />
             <section>
-              <div className="eyebrow">Personal finance</div>
+              <div className="eyebrow">An App by Anjie Zhou</div>
               <h1>
-                Your money,
-                <br />
-                <em>month by month.</em>
+                For the <em>Financial Mutants</em> Out There
               </h1>
               <p>
-                See what you take home, give each month a budget, and explore
-                how your savings could grow.
+                An open-source, accessible way to budget. Plan your monthly
+                spending, track savings goals, and see how the year added up.
+                Your financial data stays in your browser. We never store it on
+                our servers or sell it.
               </p>
               <div className="inline">
                 <button className="gold" onClick={() => start(current)}>
@@ -410,7 +398,7 @@ export default function Page() {
             </section>
           </div>
         </main>
-      ) : wizard ? (
+      ) : draft ? (
         <main className="wizard shell">
           <div className="eyebrow">
             {p.year} setup · Step {step + 1} of 3
@@ -466,12 +454,6 @@ export default function Page() {
         </main>
       ) : (
         <main className="shell workspace">
-          {demo && (
-            <div className="between demo">
-              <span>Sample plan · Changes are temporary</span>
-              <button onClick={() => leave(exit)}>Exit sample</button>
-            </div>
-          )}
           {rollover && (
             <div className="between block">
               <span>Ready for {current}?</span>
@@ -598,12 +580,10 @@ export default function Page() {
             </section>
           )}
           <footer className="between">
-            <small>
-              {incomeDraft ? "Income preview" : demo ? "Sample only" : status}
-            </small>
+            <small>{incomeDraft ? "Income preview" : status}</small>
             <button
               onClick={() => leave(() => open("new"))}
-              disabled={demo || !newYears.length}
+              disabled={!newYears.length}
             >
               <Plus />
               New year
@@ -692,7 +672,7 @@ export default function Page() {
               <div className="inline">
                 <button
                   className="primary"
-                  onClick={() => download(demo ? { [p.year]: p } : book)}
+                  onClick={() => download(book)}
                 >
                   <Download />
                   Export CSV

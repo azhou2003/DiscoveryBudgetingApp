@@ -247,8 +247,18 @@ test("2026 state, local and unavailable tax data", () => {
 });
 
 test("CSV round trip preserves complete plans, rejects invalid input", () => {
-  const p = create(2026, true);
-  p.goals[0].name = 'Vacation, "summer"';
+  const p = create(2026);
+  p.salary.base.amount = 60000;
+  p.state = "TX";
+  p.city = "None";
+  p.cats[0].items[0].base.amount = 1200;
+  p.retire.balance = 24000;
+  p.goals.push({
+    name: 'Vacation, "summer"',
+    target: 900,
+    deadline: "",
+    category: "Savings",
+  });
   p.salary = update(p.salary, 4, 5, { amount: 0 });
   const book = { 2026: p, 2027: copyYear(p, 2027) };
   const csv = encode(book);
