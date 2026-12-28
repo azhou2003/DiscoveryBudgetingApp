@@ -436,6 +436,27 @@ dialog {
   align-items: center;
   gap: 30px;
 }
+.budget-banner {
+  background-image:
+    url("/budget-contours.svg"),
+    linear-gradient(112deg, var(--ink) 24%, #245548);
+  background-position: right bottom, center;
+  background-repeat: no-repeat;
+  background-size: min(72%, 520px) 115%, cover;
+  overflow-wrap: anywhere;
+}
+.budget-banner.month-summary {
+  background-image:
+    url("/budget-contours.svg"),
+    linear-gradient(112deg, #163b38 24%, #265350);
+}
+.banner-figures {
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  border-inline-start: 1px solid #dcebdd40;
+  padding-inline-start: clamp(16px, 3vw, 32px);
+}
 .balance span {
   color: #dcebdd;
 }
@@ -839,6 +860,15 @@ summary,
   }
   .balance {
     gap: 18px;
+  }
+  .budget-banner {
+    background-size: 100% 68%, cover;
+  }
+  .budget-banner .banner-figures {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-block-start: 1px solid #dcebdd40;
+    padding-block-start: 14px;
   }
   h1 {
     font-size: 38px;
@@ -1458,7 +1488,6 @@ summary,
   background: #ffffff15;
 }
 .hero-figures {
-  display: grid;
   gap: 8px;
 }
 .hero-figures .between:last-child {
@@ -1838,6 +1867,12 @@ summary,
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
     padding: 22px 22px 70px;
+  }
+  .review-hero .banner-figures {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-block-start: 1px solid #dcebdd40;
+    padding-block-start: 14px;
   }
   .review-art {
     height: 54px;
