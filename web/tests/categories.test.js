@@ -44,6 +44,8 @@ test("removing and restoring a category preserves goals, overrides and actuals",
     target: 900,
     deadline: "",
     category: "Savings",
+    startMonth: "2026-06",
+    endMonth: "2026-12",
   });
   p.cats[5].items[0].base.amount = 750;
   p.cats[5].items[0].actuals = { 0: 25 };
@@ -66,6 +68,7 @@ test("removing and restoring a category preserves goals, overrides and actuals",
   assert.equal(availableCategories(restored).length, 0);
   const next = copyYear(saved, 2027);
   const [category] = availableCategories(next);
+  assert.deepEqual(next.removed[0].goals, []);
   assert.deepEqual(category.changes, {});
   assert.equal(category.items[0].actuals, undefined);
   assert.deepEqual(saved.removed[0].category, original);

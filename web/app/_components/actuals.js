@@ -21,8 +21,12 @@ import {
   PiggyBank,
   Trophy,
 } from "lucide-react";
-import { analyze, goalAmounts, recordActual } from "../../lib/actuals";
-import { deadlineLabel, goalProgress } from "../../lib/goals";
+import { analyze, recordActual, trackedGoals } from "../../lib/actuals";
+import {
+  goalMilestoneLabel,
+  goalPeriodLabel,
+  goalProgress,
+} from "../../lib/goals";
 import { yearWraps } from "../../lib/wraps";
 import { months, share, sum, exactMoney as format } from "../../lib/plan";
 import { Num } from "./controls";
@@ -617,44 +621,44 @@ function Wraps({ report, year, contributions, openMonth }) {
   );
 }
 
-function GoalReview({ p, calc }) {
-  const cards = p.goals
-    .map((g, i) => {
-      const result = goalProgress(g, p.year, goalAmounts(p, calc, g));
+function GoalReview({ p, calc, plans }) {
+  const cards = trackedGoals(p, calc, plans)
+    .map(({ g, owner, index, amounts, priorAmounts }) => {
+      const result = goalProgress(g, p.year, amounts, priorAmounts);
       if (!result) return null;
-      const { actual, target, gap, hits, reached, duration } = result;
-      const done = hits === 12 || reached !== undefined;
+      const { actual, target, gap, hits, reached, monthCount, continues } = result;
+      const done = g.deadline ? reached !== undefined : hits === monthCount;
       const Icon = done ? Trophy : Target;
       let status;
       if (!g.deadline) {
-        status = `${hits} of 12 months met${gap ? ` · ${format(gap)} short across missed months` : ""}`;
+        const count = `${monthCount} ${monthCount === 1 ? "month" : "months"}`;
+        status = `${hits} of ${count} met${gap ? ` · ${format(gap)} short across missed months` : ""}`;
       } else if (done) {
-        status = `Goal reached in ${months[reached]}`;
-      } else if (duration > 12) {
+        status = `Goal reached in ${goalMilestoneLabel(p.year, reached)}`;
+      } else if (continues) {
         status = `${gap ? `${format(gap)} behind pace` : "On track"} · ${format(target - actual)} to go`;
       } else {
         status = `${format(gap)} short by the deadline`;
       }
       return (
-        <article key={i} className="goal-result">
+        <article key={`${owner.year}-${index}`} className="goal-result">
           <div className="between">
             <b>{g.name}</b>
             <Icon aria-hidden="true" />
           </div>
           <small>
             {g.category}
-            {g.subcategory && ` / ${g.subcategory}`} ·{" "}
-            {g.deadline
-              ? `Due ${deadlineLabel(g.deadline)}`
-              : `${format(g.target)} monthly`}
+            {g.subcategory && ` / ${g.subcategory}`}
+            {!g.deadline && ` · ${format(g.target)} monthly`}
           </small>
+          <small>{goalPeriodLabel(g, owner.year)}</small>
           <strong>
             {format(actual)} <small>of {format(target)}</small>
           </strong>
           <progress
             aria-label={g.name}
             value={hits ?? Math.min(actual, target)}
-            max={g.deadline ? target || 1 : 12}
+            max={monthCount ?? (target || 1)}
           />
           <span className={gap ? "goal-gap" : ""}>{status}</span>
         </article>
@@ -670,7 +674,7 @@ function GoalReview({ p, calc }) {
   );
 }
 
-function YearReport({ report, contributions, openMonth, p, calc }) {
+function YearReport({ report, contributions, openMonth, p, calc, plans }) {
   const year = p.year;
   const categories = report.totals.filter((c) => c.planned || c.actual);
   return (
@@ -689,7 +693,7 @@ function YearReport({ report, contributions, openMonth, p, calc }) {
         <CategoryChart {...{ categories, contributions }} />
       </div>
       <Wraps {...{ report, year, contributions, openMonth }} />
-      <GoalReview p={p} calc={calc} />
+      <GoalReview {...{ p, calc, plans }} />
       <div className="grid report">
         <Breakdown
           title="By month"
@@ -713,6 +717,7 @@ function YearReport({ report, contributions, openMonth, p, calc }) {
 export default function Actuals({
   p,
   calc,
+  plans,
   m,
   change,
   annual,
@@ -726,6 +731,7 @@ export default function Actuals({
         <YearReport
           p={p}
           calc={calc}
+          plans={plans}
           key={`${p.year}-${contributions}`}
           {...{ report, contributions, openMonth }}
         />

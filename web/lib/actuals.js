@@ -1,4 +1,5 @@
-import { months, sum } from "./plan.js";
+import { calculate, months, sum } from "./plan.js";
+import { goalDates } from "./goals.js";
 
 // Compare at cent precision so fractional monthly allocations don't create
 // spurious over/under indicators.
@@ -41,6 +42,36 @@ export function goalAmounts(plan, calc, goal) {
   return calc.rows.map(
     (r, m) => compare(plan.cats[index], r.cats[index], m, index).actual,
   );
+}
+
+export function trackedGoals(plan, calc, plans) {
+  const calculations = new Map();
+  const tracked = [];
+  const owners = [plan, ...Object.values(plans).filter((p) => p.year < plan.year)];
+  for (const owner of owners) {
+    owner.goals.forEach((g, index) => {
+      const { endMonth } = goalDates(g, owner.year);
+      if (owner !== plan && (!g.startMonth || endMonth < `${plan.year}-01`))
+        return;
+
+      const amounts = goalAmounts(plan, calc, g);
+      const priorAmounts = [];
+      if (amounts && g.deadline) {
+        for (let year = owner.year; year < plan.year; year++) {
+          const earlier = plans[year];
+          let values;
+          if (earlier) {
+            if (!calculations.has(year))
+              calculations.set(year, calculate(earlier));
+            values = goalAmounts(earlier, calculations.get(year), g);
+          }
+          priorAmounts.push(...(values ?? Array(12).fill(0)));
+        }
+      }
+      tracked.push({ g, owner, index, amounts, priorAmounts });
+    });
+  }
+  return tracked;
 }
 
 function compare(category, budget, month, index) {

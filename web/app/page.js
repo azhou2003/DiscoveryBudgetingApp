@@ -266,6 +266,10 @@ export default function Page() {
     if (draft) setDraft(changed);
     else persist({ ...book, [year]: changed });
   }
+  function changeGoals(ownerYear, goals) {
+    if (ownerYear === p.year) change({ goals });
+    else persist({ ...book, [ownerYear]: { ...book[ownerYear], goals } });
+  }
   function start(y) {
     setBudgetView("Plan");
     const prior = book[y - 1] ?? book[year];
@@ -301,7 +305,15 @@ export default function Page() {
     }
   }
   const props = { p, change, calc, m };
-  const goalProps = { p, change, calc, today, onDirty: setGoalDraft };
+  const goalProps = {
+    p,
+    calc,
+    today,
+    plans: book,
+    setup: !!draft,
+    changeGoals,
+    onDirty: setGoalDraft,
+  };
   const upload = (
     <button className="outline" onClick={() => file.current.click()}>
       <Upload />
@@ -531,6 +543,7 @@ export default function Page() {
           {view === 0 && budgetView !== "Plan" ? (
             <Actuals
               {...props}
+              plans={book}
               contributions={contributions}
               annual={budgetView === "Year analysis"}
               openMonth={(i) => {

@@ -1,12 +1,19 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Choice from "./choice";
-import { goalAmounts } from "../../lib/actuals";
-import { deadlineDate, deadlineLabel, monthlyGoal } from "../../lib/goals";
+import { trackedGoals } from "../../lib/actuals";
+import {
+  goalDates,
+  goalMilestoneLabel,
+  goalPeriodLabel,
+  monthPattern,
+  monthlyGoal,
+} from "../../lib/goals";
 export { Choice };
 import {
   X,
   Plus,
   Trash2,
+  Pencil,
   Ellipsis,
   CircleHelp,
   ChevronUp,
@@ -978,8 +985,14 @@ export function Category({ original, plan, m, save, close, remove }) {
         <Modal title={`Remove ${original.name}?`} close={() => confirm(false)}>
           <p>
             Exclude this category, its payroll deductions, actuals and linked
-            goals from {plan.year} until you restore it. Unsaved changes will be
-            lost.
+            goals from {plan.year} until you restore it.{" "}
+            {plan.goals.some(
+              (g) =>
+                g.category === original.name &&
+                g.startMonth &&
+                goalDates(g, plan.year).endMonth > `${plan.year}-12`,
+            ) && "Goals started here will also be hidden in later years. "}
+            Unsaved changes will be lost.
           </p>
           <div className="actions">
             <button onClick={() => confirm(false)}>Keep category</button>
@@ -1133,278 +1146,461 @@ export function Category({ original, plan, m, save, close, remove }) {
     </Modal>
   );
 }
-export function Goals({ p, change, calc, today, onDirty }) {
-  const [goal, set] = useState({
-    name: "",
-    target: null,
-    category:
-      p.cats.find((c) => c.kind === "Savings")?.name ?? p.cats[0]?.name ?? "",
-    deadline: "",
-  });
-  const [edit, setEdit] = useState(-1);
-  const [progressMonth, setProgressMonth] = useState(null);
-  const currentYear = today.getFullYear();
-  const defaultMonth =
-    p.year === currentYear ? today.getMonth() : p.year < currentYear ? 11 : 0;
-  const m = progressMonth ?? defaultMonth;
-  // A cleared date stays in deadline mode until the user chooses a schedule.
-  const dated = goal.deadline !== "";
-  const minimum = `${p.year}-01-01`;
-  const maximum = "2199-12-31";
-  const invalidDate =
-    dated &&
-    (!goal.deadline || goal.deadline < minimum || goal.deadline > maximum);
-  const original = p.goals[edit];
-  const dirty = original
-    ? goal.name !== original.name ||
-      goal.target !== original.target ||
-      goal.category !== original.category ||
-      goal.subcategory !== original.subcategory ||
-      goal.deadline !== deadlineDate(original.deadline)
-    : !!(goal.name || goal.target || dated);
+function GoalHelp({ label, children }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [open]);
+  return (
+    <span
+      className="goal-help"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}
+      >
+        <CircleHelp aria-hidden="true" />
+      </button>
+      <span id={id} role="tooltip" hidden={!open}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+function GoalCard({ entry, year, month, onEdit }) {
+  const { g, owner, amounts, priorAmounts } = entry;
+  const source = g.subcategory ? `${g.category} / ${g.subcategory}` : g.category;
+  const result = amounts
+    ? monthlyGoal(g, year, amounts, month, priorAmounts)
+    : {};
+  const { total, completed, needed, overdue, notStarted, ended, reached, short } =
+    result;
+  let status;
+  if (!amounts) status = `Paused · Restore ${source} in Budget`;
+  else if (notStarted) status = "Not started";
+  else if (ended) status = "Goal period ended";
+  else if (overdue && !completed) status = "Deadline passed";
+
+  return (
+    <article className="goal-result goal-card">
+      <div className="between goal-card-heading">
+        <h3>{g.name}</h3>
+        <div className="inline goal-card-tools">
+          <GoalHelp label={`Details for ${g.name}`}>
+            <span>Budget source: {source}</span>
+            {reached !== undefined && (
+              <span>Target reached in {goalMilestoneLabel(year, reached)}.</span>
+            )}
+            {g.deadline && needed > 0 && !completed && (
+              <span>
+                {months[month]} pace: {exactMoney(needed)}
+                {short > 0 && ` · ${exactMoney(short)} below pace`}
+              </span>
+            )}
+          </GoalHelp>
+          {onEdit && (
+            <button
+              type="button"
+              aria-label={`Edit ${g.name}`}
+              title="Edit goal"
+              onClick={onEdit}
+            >
+              <Pencil aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      <small className="muted">
+        {g.deadline ? "Deadline" : "Monthly"} · {goalPeriodLabel(g, owner.year)}
+      </small>
+      {total !== undefined ? (
+        <>
+          <strong>
+            {exactMoney(total)} <small>of {exactMoney(g.target)}</small>
+          </strong>
+          <progress
+            aria-label={`${g.name} progress`}
+            aria-valuetext={`${exactMoney(total)} of ${exactMoney(g.target)}`}
+            value={Math.min(total, g.target)}
+            max={g.target || 1}
+          />
+        </>
+      ) : (
+        <strong>
+          {exactMoney(g.target)} <small>{g.deadline ? "target" : "per month"}</small>
+        </strong>
+      )}
+      {status && <small className="muted">{status}</small>}
+    </article>
+  );
+}
+
+function GoalEditor({ owner, original, onSave, onRemove, onClose, onDirty }) {
   const goalName = useRef(null);
+  const [goal, set] = useState(original);
+  const [confirming, confirm] = useState(false);
+  const firstMonth = `${owner.year}-01`;
+  const lastMonth = `${owner.year}-12`;
+  const validStart =
+    monthPattern.test(goal.startMonth) &&
+    goal.startMonth >= firstMonth &&
+    goal.startMonth <= lastMonth;
+  const endMinimum = validStart ? goal.startMonth : firstMonth;
+  const validEnd =
+    monthPattern.test(goal.endMonth) &&
+    goal.endMonth >= endMinimum &&
+    goal.endMonth <= "2199-12";
+  const dirty =
+    goal.name !== original.name ||
+    goal.target !== original.target ||
+    goal.category !== original.category ||
+    goal.subcategory !== original.subcategory ||
+    goal.startMonth !== original.startMonth ||
+    goal.endMonth !== original.endMonth ||
+    goal.byDeadline !== original.byDeadline;
+  const canSave =
+    goal.name.trim() &&
+    Math.round(goal.target * 100) >= 1 &&
+    validStart &&
+    validEnd;
   useEffect(() => {
     onDirty?.(dirty);
   }, [dirty, onDirty]);
-  if (!p.cats.length)
-    return <p>Add or restore a category in your budget to set a goal.</p>;
-  const items = p.cats.find((c) => c.name === goal.category)?.items ?? [];
-  const tracked = p.goals.map((g) => ({ g, amounts: goalAmounts(p, calc, g) }));
-  function resetGoal() {
-    set({ category: goal.category, name: "", target: null, deadline: "" });
-    setEdit(-1);
-  }
+  useEffect(() => {
+    goalName.current?.focus({ preventScroll: true });
+  }, []);
+  const items = owner.cats.find((c) => c.name === goal.category)?.items ?? [];
+  const missingItem =
+    goal.subcategory && !items.some((item) => item.name === goal.subcategory);
   return (
     <>
-      {tracked.some(({ amounts }) => amounts) && (
-        <div className="between goal-progress-heading">
-          <div>
-            <h2>Goal progress</h2>
-            <p className="muted">
-              Progress uses recorded actuals, with planned amounts as a
-              fallback.
-            </p>
-          </div>
-          <Choice
-            label="Progress month"
-            value={m}
-            options={monthOptions}
-            onChange={(month) => setProgressMonth(+month)}
-          />
-        </div>
-      )}
-      {tracked.map(({ g, amounts }, i) => {
-        if (!amounts)
-          return (
-            <div className="block" key={i}>
-              <b>{g.name} · Paused</b>
-              <p>
-                Restore{" "}
-                {g.subcategory ? `${g.subcategory} in ${g.category}` : g.category}{" "}
-                in your budget to resume tracking.
-              </p>
-            </div>
-          );
-        const {
-          total,
-          completed,
-          needed,
-          overdue: pastDeadlineMonth,
-          reached,
-          short,
-        } = monthlyGoal(g, p.year, amounts, m);
-        let status = "On track";
-        if (reached !== undefined) {
-          status = `Target met in ${months[reached]}`;
-        } else if (completed) {
-          status = "Monthly target met";
-        } else if (pastDeadlineMonth) {
-          status =
-            short === undefined
-              ? "Deadline month passed"
-              : `${exactMoney(short)} short by the end of the deadline month`;
-        } else if (short) {
-          status = `${exactMoney(short)} below this month’s ${g.deadline ? "pace" : "target"}`;
-        }
-        return (
-          <div className="block" key={i}>
-            <div className="between">
-              <b>{g.name}</b>
-              <span>
-                {exactMoney(g.target)}{" "}
-                {g.deadline ? `by ${deadlineLabel(g.deadline)}` : "per month"}
-              </span>
-            </div>
-            <p>
-              {g.category}
-              {g.subcategory && ` / ${g.subcategory}`} · {exactMoney(total)}{" "}
-              {pastDeadlineMonth
-                ? "through the deadline month"
-                : `${g.deadline ? "through" : "in"} ${months[m]}`}
-              {g.deadline &&
-                !completed &&
-                !pastDeadlineMonth &&
-                ` · Monthly pace from ${months[m]}: ${exactMoney(needed)}`}
-            </p>
-            <progress
-              aria-label={g.name}
-              value={Math.min(total, g.target)}
-              max={g.target || 1}
+      <Modal
+        title={onRemove ? "Edit savings goal" : "New savings goal"}
+        close={onClose}
+        className="goal-editor"
+      >
+        <form
+          className="goal-form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!canSave) return;
+            const { endMonth, byDeadline, ...fields } = goal;
+            onSave({
+              ...fields,
+              name: goal.name.trim(),
+              target: Math.round(goal.target * 100) / 100,
+              ...(byDeadline
+                ? { deadline: endMonth }
+                : { deadline: "", endMonth }),
+            });
+          }}
+        >
+          <label>
+            Goal name
+            <input
+              ref={goalName}
+              maxLength={100}
+              value={goal.name}
+              placeholder="Emergency fund"
+              onChange={(e) => set({ ...goal, name: e.target.value })}
             />
-            <div className="between">
-              <span>{status}</span>
-              <div className="inline">
+          </label>
+          <div className="goal-form-pair">
+            <div className="goal-schedule">
+              Schedule
+              <div className="segments" role="group" aria-label="Schedule">
                 <button
-                  disabled={dirty}
-                  title={
-                    dirty
-                      ? "Save or discard your current draft first"
-                      : undefined
-                  }
-                  onClick={() => {
-                    set({ ...g, deadline: deadlineDate(g.deadline) });
-                    setEdit(i);
-                    goalName.current?.focus();
-                  }}
+                  type="button"
+                  aria-pressed={!goal.byDeadline}
+                  onClick={() => set({ ...goal, byDeadline: false })}
                 >
-                  Edit
+                  Monthly
                 </button>
                 <button
-                  aria-label="Remove goal"
-                  onClick={() => {
-                    change({ goals: p.goals.filter((_, j) => j !== i) });
-                    if (edit === i) {
-                      resetGoal();
-                    } else if (edit > i) setEdit(edit - 1);
-                  }}
+                  type="button"
+                  aria-pressed={goal.byDeadline}
+                  onClick={() => set({ ...goal, byDeadline: true })}
                 >
-                  <Trash2 />
+                  By deadline
                 </button>
               </div>
             </div>
+            <Num
+              label={goal.byDeadline ? "Total target" : "Monthly target"}
+              step={0.01}
+              value={goal.target}
+              onChange={(target) => set({ ...goal, target })}
+            />
           </div>
-        );
-      })}
-      <h3>{edit < 0 ? "New savings goal" : "Edit savings goal"}</h3>
-      <div className="grid">
-        <label>
-          Goal name
-          <input
-            ref={goalName}
-            maxLength={100}
-            value={goal.name}
-            placeholder="Emergency fund"
-            onChange={(e) => set({ ...goal, name: e.target.value })}
-          />
-        </label>
-        <Choice
-          label="Track category"
-          value={goal.category}
-          options={Object.fromEntries(p.cats.map((c) => [c.name, c.name]))}
-          onChange={(category) =>
-            set({ ...goal, category, subcategory: undefined })
-          }
-        />
-        {items.length > 0 && (
-          <Choice
-            label="Track subcategory (optional)"
-            value={goal.subcategory ?? ""}
-            options={{
-              "": "Whole category",
-              ...Object.fromEntries(items.map((s) => [s.name, s.name])),
-            }}
-            onChange={(subcategory) =>
-              set({ ...goal, subcategory: subcategory || undefined })
-            }
-          />
-        )}
-        <Num
-          label={dated ? "Total target by deadline" : "Monthly target"}
-          step={0.01}
-          value={goal.target}
-          onChange={(target) => set({ ...goal, target })}
-        />
-        <div className="goal-schedule">
-          Schedule
-          <div className="segments" role="group" aria-label="Schedule">
-            <button
-              type="button"
-              aria-pressed={!dated}
-              onClick={() => set({ ...goal, deadline: "" })}
-            >
-              Recurring monthly
-            </button>
-            <button
-              type="button"
-              aria-pressed={dated}
-              onClick={() => {
-                if (!dated) set({ ...goal, deadline: `${p.year}-12-31` });
-              }}
-            >
-              By a deadline
-            </button>
-          </div>
-        </div>
-        {dated && (
-          <label>
-            Deadline
-            <input
-              type="date"
-              required
-              min={minimum}
-              max={maximum}
-              value={goal.deadline ?? ""}
-              aria-invalid={invalidDate}
-              onChange={(e) =>
-                set({ ...goal, deadline: e.target.value || null })
+          <fieldset className="goal-period">
+            <legend>
+              Goal period <small className="muted">Both months count</small>
+            </legend>
+            <div className="goal-form-pair">
+              <label>
+                Start month
+                <input
+                  type="month"
+                  required
+                  min={firstMonth}
+                  max={lastMonth}
+                  placeholder="YYYY-MM"
+                  value={goal.startMonth}
+                  aria-invalid={!validStart}
+                  onChange={(e) => set({ ...goal, startMonth: e.target.value })}
+                />
+                {!validStart && (
+                  <small role="alert">
+                    Choose a start month in {owner.year}.
+                  </small>
+                )}
+              </label>
+              <label>
+                End month
+                <input
+                  type="month"
+                  required
+                  min={endMinimum}
+                  max="2199-12"
+                  placeholder="YYYY-MM"
+                  value={goal.endMonth}
+                  aria-invalid={!validEnd}
+                  onChange={(e) => set({ ...goal, endMonth: e.target.value })}
+                />
+                {!validEnd && (
+                  <small role="alert">
+                    Choose a month from the start month through 2199.
+                  </small>
+                )}
+              </label>
+            </div>
+          </fieldset>
+          <div className="goal-form-pair">
+            <Choice
+              label="Budget category"
+              value={goal.category}
+              options={Object.fromEntries(
+                owner.cats.map((c) => [c.name, c.name]),
+              )}
+              onChange={(category) =>
+                set({ ...goal, category, subcategory: undefined })
               }
             />
-            {invalidDate && (
-              <small role="alert">
-                Choose a deadline from {p.year} through 2199.
-              </small>
+            {(items.length > 0 || missingItem) && (
+              <Choice
+                label="Subcategory"
+                value={goal.subcategory ?? ""}
+                options={{
+                  "": "Whole category",
+                  ...(missingItem
+                    ? { [goal.subcategory]: `${goal.subcategory} (removed)` }
+                    : {}),
+                  ...Object.fromEntries(items.map((s) => [s.name, s.name])),
+                }}
+                onChange={(subcategory) =>
+                  set({ ...goal, subcategory: subcategory || undefined })
+                }
+              />
             )}
-          </label>
-        )}
+          </div>
+          <div className="actions goal-editor-actions">
+            {onRemove && (
+              <button
+                type="button"
+                className="danger"
+                onClick={() => confirm(true)}
+              >
+                Remove goal
+              </button>
+            )}
+            <div className="inline">
+              <button type="button" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="primary" disabled={!canSave}>
+                {onRemove ? "Save goal" : "Add goal"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+      {confirming && (
+        <Modal title="Remove savings goal?" close={() => confirm(false)}>
+          <p>
+            Remove “{original.name}”? Your budget entries will stay as they are.
+          </p>
+          <div className="actions">
+            <button onClick={() => confirm(false)}>Keep goal</button>
+            <button className="danger" onClick={onRemove}>
+              Confirm removal
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function Goals({ p, calc, today, plans, setup, changeGoals, onDirty }) {
+  const currentYear = today.getFullYear();
+  const defaultMonth =
+    p.year === currentYear ? today.getMonth() : p.year < currentYear ? 11 : 0;
+  const [progressMonth, setProgressMonth] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const tracked = trackedGoals(p, calc, plans);
+  const hasProgress = tracked.some(({ amounts }) => amounts);
+  const newButton = useRef(null);
+  const editButton = useRef(null);
+
+  function openNew(event) {
+    editButton.current = event.currentTarget;
+    setEditor({
+      year: p.year,
+      initial: {
+        name: "",
+        target: null,
+        category:
+          p.cats.find((c) => c.kind === "Savings")?.name ?? p.cats[0].name,
+        startMonth: `${p.year}-${String(defaultMonth + 1).padStart(2, "0")}`,
+        endMonth: `${p.year}-12`,
+        byDeadline: false,
+      },
+    });
+  }
+
+  function openEdit(event, { g, owner, index }) {
+    editButton.current = event.currentTarget;
+    const { name, target, category, subcategory } = g;
+    setEditor({
+      year: owner.year,
+      index,
+      initial: {
+        name,
+        target,
+        category,
+        subcategory,
+        ...goalDates(g, owner.year),
+        byDeadline: !!g.deadline,
+      },
+    });
+  }
+
+  function closeEditor(focus = editButton.current) {
+    setEditor(null);
+    onDirty?.(false);
+    requestAnimationFrame(() => focus?.focus({ preventScroll: true }));
+  }
+
+  const owner = editor && (editor.year === p.year ? p : plans[editor.year]);
+  const editing = editor?.index !== undefined;
+  return (
+    <>
+      <div className="between goal-toolbar">
+        <div className="inline">
+          <h2>Goal progress</h2>
+          {hasProgress && (
+            <GoalHelp label="How goal progress is calculated">
+              <span>
+                Monthly goals show one month. Deadline goals add up through the
+                selected month.
+              </span>
+              <span>
+                Progress uses recorded actuals where available and planned
+                amounts otherwise.
+              </span>
+            </GoalHelp>
+          )}
+        </div>
+        <div className="inline">
+          {hasProgress && (
+            <Choice
+              label="Progress month"
+              value={progressMonth ?? defaultMonth}
+              options={monthOptions}
+              onChange={(month) => setProgressMonth(+month)}
+              compact
+            />
+          )}
+          {p.cats.length > 0 && (
+            <button
+              type="button"
+              className="primary"
+              ref={newButton}
+              onClick={openNew}
+            >
+              <Plus aria-hidden="true" /> New goal
+            </button>
+          )}
+        </div>
       </div>
-      <p className="muted">
-        {dated
-          ? "Enter the total you want to save by the deadline. Progress counts only this plan year’s amounts, including the full deadline month if it falls in this year."
-          : "Enter the amount you want to save each month. Each month is measured separately."}{" "}
-        Goals track the selected budget category or subcategory without
-        changing its allocation.
-      </p>
-      <div className="inline">
-        <button
-          disabled={
-            !goal.name.trim() ||
-            Math.round(goal.target * 100) < 1 ||
-            invalidDate
-          }
-          className="soft"
-          onClick={() => {
-            const next = {
-              ...goal,
-              target: Math.round(goal.target * 100) / 100,
-              name: goal.name.trim(),
-            };
-            change({
-              goals:
-                edit < 0
-                  ? [...p.goals, next]
-                  : p.goals.map((g, i) => (i === edit ? next : g)),
-            });
-            resetGoal();
+      {tracked.length ? (
+        <div className="goal-results goals-list">
+          {tracked.map((entry) => (
+            <GoalCard
+              key={`${entry.owner.year}-${entry.index}`}
+              entry={entry}
+              year={p.year}
+              month={progressMonth ?? defaultMonth}
+              onEdit={
+                !setup || entry.owner === p
+                  ? (event) => openEdit(event, entry)
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="muted">
+          {p.cats.length
+            ? "No goals yet. Set a monthly savings target or save toward a deadline."
+            : "Add or restore a budget category to set a goal."}
+        </p>
+      )}
+      {editor && (
+        <GoalEditor
+          owner={owner}
+          original={editor.initial}
+          onDirty={onDirty}
+          onClose={() => closeEditor()}
+          onSave={(goal) => {
+            changeGoals(
+              owner.year,
+              editing
+                ? owner.goals.map((g, i) => (i === editor.index ? goal : g))
+                : [...owner.goals, goal],
+            );
+            closeEditor();
           }}
-        >
-          {edit < 0 ? "Add goal" : "Save goal"}
-        </button>
-        {(dirty || edit >= 0) && (
-          <button onClick={resetGoal}>
-            {dirty ? "Discard draft" : "Cancel edit"}
-          </button>
-        )}
-      </div>
+          onRemove={
+            editing
+              ? () => {
+                  changeGoals(
+                    owner.year,
+                    owner.goals.filter((_, i) => i !== editor.index),
+                  );
+                  closeEditor(newButton.current);
+                }
+              : undefined
+          }
+        />
+      )}
     </>
   );
 }
