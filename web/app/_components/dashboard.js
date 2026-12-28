@@ -379,12 +379,12 @@ export function Budget({
   }
   return (
     <>
-      <div className="balance">
+      <div className={setup ? "balance" : "balance budget-banner"}>
         <div>
           <span>{left < -0.005 ? "Over budget" : "Left to budget"}</span>
           <div className="big">{money(Math.abs(left))}</div>
         </div>
-        <div>
+        <div className={setup ? undefined : "banner-figures"}>
           <div className="between">
             <span>Take-home pay</span>
             <b>{money(net)}</b>

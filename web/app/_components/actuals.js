@@ -60,12 +60,12 @@ function Summary({ row, contributions }) {
       ? "Under budget"
       : "Over budget";
   return (
-    <div className="balance month-summary">
+    <div className="balance budget-banner month-summary">
       <div>
         <span>{contributions ? "Contributed" : "Spent"}</span>
         <div className="big">{format(row.actual)}</div>
       </div>
-      <div>
+      <div className="banner-figures">
         <div className="between">
           <span>Planned</span>
           <b>{format(row.planned)}</b>
@@ -268,7 +268,7 @@ function YearHero({ report, contributions }) {
           </small>
         )}
       </div>
-      <div className="hero-figures">
+      <div className="hero-figures banner-figures">
         {!contributions && (
           <div className="between">
             <span>
