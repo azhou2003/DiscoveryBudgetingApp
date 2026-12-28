@@ -226,6 +226,11 @@ nav {
 .workspace {
   max-width: 1020px;
 }
+.form-workspace,
+.wizard,
+.panel {
+  max-width: 760px;
+}
 .heading {
   margin-bottom: 28px;
   flex-wrap: wrap;
@@ -315,10 +320,6 @@ dialog[open],
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-.wizard,
-.panel {
-  max-width: 760px;
 }
 .panel,
 dialog,
@@ -868,6 +869,9 @@ summary,
 .income-form .edit-period {
   gap: 8px;
 }
+.income-scope-note {
+  grid-column: 1/-1;
+}
 .income-form .link {
   justify-self: start;
 }
@@ -1134,6 +1138,13 @@ summary,
 .ledger details + details,
 .report-row + .report-row {
   border-top: 1px solid var(--line);
+}
+.goal-progress-heading {
+  align-items: end;
+  flex-wrap: wrap;
+}
+.goal-progress-heading .choice {
+  min-width: 160px;
 }
 .goal-schedule {
   display: grid;
