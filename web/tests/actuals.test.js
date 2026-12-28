@@ -6,7 +6,6 @@ import {
   calculate,
   update,
   moveHsa,
-  plannedRetirement,
   removeItem,
 } from "../lib/plan.js";
 import { recordActual, analyze } from "../lib/actuals.js";
@@ -38,8 +37,9 @@ test("old HSA entries move into retirement with actuals, overrides and payroll l
   );
   const calc = calculate(next);
   assert.equal(calc.rows[1].payroll, 500);
-  assert.equal(plannedRetirement(next, calc) * 12, 4400);
-  assert.equal(analyze(next, calc, true).actual, 4250);
+  const contributions = analyze(next, calc, true);
+  assert.equal(contributions.planned, 4400);
+  assert.equal(contributions.actual, 4250);
   assert.equal(analyze(next, calc).actual, 0);
   assert.deepEqual(
     calc.rows.map((r) => r.net),
@@ -77,7 +77,7 @@ test("HSA migration preserves an existing direct retirement budget", () => {
   old.cats[7].base.amount = 700;
   const next = moveHsa(old);
   const calc = calculate(next);
-  assert.equal(plannedRetirement(next, calc) * 12, 8000);
+  assert.equal(analyze(next, calc, true).planned, 8000);
   assert.equal(calc.rows[0].allocated, 300);
   assert.equal(analyze(next, calc).actual, 0);
 });

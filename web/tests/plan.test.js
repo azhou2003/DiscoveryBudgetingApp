@@ -9,9 +9,6 @@ import {
   at,
   update,
   sum,
-  projection,
-  employerMatch,
-  plannedRetirement,
   share,
   states,
 } from "../lib/plan.js";
@@ -177,39 +174,13 @@ test("2027 caps use the plan year, age at year-end, and HSA coverage", () => {
   assert.equal(calculate(copyYear(p, 2028)).limits, null);
 });
 
-test("2027 employer match uses the combined cap without counting catch-up deferrals", () => {
+test("2027 payroll includes eligible 401(k) catch-up deferrals", () => {
   const p = create(2027);
   p.salary.base.amount = 240000;
   p.limits = { age: 60 };
   p.cats[4].items[0].base.amount = 5000;
-  p.retire.matchRate = 200;
-  p.retire.matchUpTo = 100;
   const calc = calculate(p);
   assert.equal(sum(calc.rows, (row) => row.payroll), 37250);
-  assert.equal(employerMatch(calc, p.retire), 75000 - 25500);
-});
-
-test("match applies per month to capped 401(k) deferrals only and stays out of pay", () => {
-  const p = create(2026);
-  p.salary.base.amount = 120000;
-  p.cats[4].items[0].base.amount = 4000;
-  p.cats[4].items[3].base.amount = 100;
-  const calc = calculate(p);
-  assert.equal(plannedRetirement(p, calc) * 12, 25700);
-  assert.equal(employerMatch(calc, p.retire), 0);
-  Object.assign(p.retire, {
-    matchRate: 50,
-    matchUpTo: 6,
-    age: 30,
-    end: 31,
-    growth: 0,
-  });
-  const match = employerMatch(calc, p.retire);
-  assert.equal(match, 6 * 300 + 250);
-  assert.equal(projection(p.retire, 1000, match).value.toFixed(2), "14050.00");
-  assert.deepEqual(calculate(p), calc);
-  assert.deepEqual(decode(encode({ 2026: p }))[2026], p);
-  assert.equal(employerMatch(calc, { ...p.retire, contribution: 0 }), 0);
 });
 
 test("raise and job loss reweight annual tax and preserve untouched inputs", () => {
@@ -292,6 +263,8 @@ test("CSV round trip preserves complete plans, rejects invalid input", () => {
   p.city = "None";
   p.cats[0].items[0].base.amount = 1200;
   p.retire.balance = 24000;
+  p.retire.matchRate = 50;
+  p.retire.matchUpTo = 6;
   p.goals.push({
     name: 'Vacation, "summer"',
     target: 900,
@@ -312,13 +285,6 @@ test("CSV round trip preserves complete plans, rejects invalid input", () => {
   );
 });
 
-test("retirement scenario includes the planned amount once and honors zero overrides", () => {
-  const r = create(2026).retire;
-  r.growth = 0;
-  assert.equal(projection(r, 500).value, 210000);
-  r.contribution = 0;
-  assert.equal(projection(r, 500).value, 0);
-});
 test("payroll percentages track gross pay, monthly overrides and unpaid months", () => {
   const p = create(2026);
   p.salary.base.amount = 96000;

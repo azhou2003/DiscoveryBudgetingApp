@@ -24,10 +24,7 @@ import {
   months,
   money,
   sum,
-  projection,
   row,
-  employerMatch,
-  plannedRetirement,
   budgetComparison,
   share,
   availableCategories,
@@ -636,128 +633,5 @@ export function Budget({
         </Modal>
       )}
     </>
-  );
-}
-export function Retirement({ p, change, calc }) {
-  const r = p.retire;
-  const planned = plannedRetirement(p, calc);
-  const match = employerMatch(calc, r);
-  const { series, value, real, income, today } = projection(r, planned, match);
-  const points = series
-    .map(
-      (y, i) =>
-        `${(480 * i) / Math.max(1, series.length - 1)},${150 - (145 * y) / Math.max(1, value)}`,
-    )
-    .join(" ");
-  const fields = {
-    age: "Current age",
-    end: "Retirement age",
-    balance: "Current savings",
-    contribution: "Monthly contribution",
-    growth: "Annual return",
-    inflation: "Annual inflation",
-    withdraw: "Withdrawal rate",
-  };
-  return (
-    <div className="split">
-      <section className="panel">
-        <h2>Your scenario</h2>
-        <div className="grid">
-          {Object.entries(fields).map(([k, label]) => {
-            const age = ["age", "end"].includes(k),
-              cash = ["balance", "contribution"].includes(k);
-            return (
-              <Num
-                key={k}
-                label={label}
-                unit={age ? "#" : cash ? "$" : "%"}
-                min={k === "end" ? 1 : 0}
-                max={age ? 110 : cash ? 1e12 : 100}
-                step={age ? 1 : "any"}
-                placeholder={k === "contribution" ? money(planned) : "0"}
-                value={r[k]}
-                onChange={(v) =>
-                  change({
-                    retire: {
-                      ...r,
-                      [k]:
-                        v ??
-                        (k === "contribution" ? null : k === "end" ? 1 : 0),
-                    },
-                  })
-                }
-              />
-            );
-          })}
-        </div>
-        <p className="muted">
-          {r.contribution == null
-            ? `Using ${money(planned)}/month, the average of all 12 months in your ${p.year} plan.`
-            : `Using your manual contribution. Clear it to use the ${p.year} monthly average of ${money(planned)}.`}{" "}
-          Employer match is added separately. Changes here stay separate from
-          the budget.
-        </p>
-        <h3>401(k) employer match</h3>
-        <div className="grid">
-          <Num
-            label="Match rate"
-            unit="%"
-            max={1000}
-            value={r.matchRate}
-            onChange={(v) =>
-              change({ retire: { ...r, matchRate: v ?? undefined } })
-            }
-          />
-          <Num
-            label="Up to % of gross pay"
-            unit="%"
-            max={100}
-            value={r.matchUpTo}
-            onChange={(v) =>
-              change({ retire: { ...r, matchUpTo: v ?? undefined } })
-            }
-          />
-        </div>
-        <p className="muted">
-          For a 50% match on the first 6% of pay, enter 50 and 6. Match uses
-          planned monthly 401(k) deposits after limits, with no year-end
-          true-up. A lower savings scenario scales the deposits down.
-        </p>
-        <div className="block">
-          <strong>{money(match)} / year from your employer</strong>
-          <br />
-          {money((r.contribution ?? planned) + match / 12)} / month invested on
-          average, including match.
-        </div>
-      </section>
-      {r.end <= r.age ? (
-        <p className="warn">Choose a retirement age above your current age.</p>
-      ) : (
-        <section className="forecast">
-          <span>Projected balance at {r.end}</span>
-          <div className="big">{money(value)}</div>
-          <p>{money(real)} in today’s dollars</p>
-          <svg viewBox="0 0 480 155" aria-label="Projected savings over time">
-            <polygon points={`0,150 ${points} 480,150`} fill="#F6BC6835" />
-            <polyline
-              points={points}
-              fill="none"
-              stroke="#F6BC68"
-              strokeWidth="3"
-            />
-          </svg>
-          <div className="between">
-            <small>Age {r.age}</small>
-            <small>{r.end}</small>
-          </div>
-          <h3>{money(income)} / month</h3>
-          <p>Estimated withdrawals · {money(today)} in today’s dollars</p>
-          <small>
-            Constant monthly contributions, compounded monthly. Before taxes and
-            fees. Returns are hypothetical.
-          </small>
-        </section>
-      )}
-    </div>
   );
 }

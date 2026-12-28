@@ -295,6 +295,7 @@ export function create(year) {
     status: "single",
     rates: [null, null, null],
     goals: [],
+    // Keep the scenario record for compatibility with CSV v1 backups.
     retire: {
       age: 30,
       end: 65,
@@ -347,7 +348,6 @@ const contributionRules = {
   2026: {
     ...tax.federal.retirementLimits,
     catchUp401kAge60To63: 11250,
-    annualAdditions401k: 72000,
     hsaSelf: 4400,
     hsaFamily: 8750,
   },
@@ -356,7 +356,6 @@ const contributionRules = {
     employee401k: 25500,
     catchUp401kAge50: 8500,
     catchUp401kAge60To63: 11750,
-    annualAdditions401k: 75000,
     ira: 7500,
     catchUpIraAge50: 1100,
     hsaSelf: 4500,
@@ -679,69 +678,4 @@ export function calculate(p) {
     }
     targets = next;
   }
-}
-
-export function employerMatch(calc, retire) {
-  const { matchRate = 0, matchUpTo = 0, contribution } = retire;
-  const deferrals = calc.rows.map((r) =>
-    sum(r.contributions, (s) => (s.account === "401k" ? s.applied : 0)),
-  );
-  const total = sum(deferrals);
-  // A lower scenario savings amount scales down the linked 401(k) deposits.
-  const scale =
-    contribution === null || !total
-      ? 1
-      : Math.min(1, (contribution * 12) / total);
-  const match = sum(
-    calc.rows,
-    (r, i) =>
-      (Math.min(deferrals[i] * scale, (r.gross * matchUpTo) / 100) *
-        matchRate) /
-      100,
-  );
-  const rules = contributionRules[calc.year];
-  if (!rules) return match;
-  // Catch-up deferrals don't count toward the combined annual additions cap.
-  const regular = Math.min(total * scale, rules.employee401k);
-  return Math.max(
-    0,
-    Math.min(
-      match,
-      Math.min(rules.annualAdditions401k, sum(calc.rows, (r) => r.gross)) -
-        regular,
-    ),
-  );
-}
-
-export function plannedRetirement(p, calc) {
-  return (
-    sum(calc.rows, (r) =>
-      sum(r.cats, (c, i) => {
-        if (p.cats[i].kind === "Retirement") return c.total;
-        return sum(c.items, (s) =>
-          ["401k", "ira", "hsa"].includes(s.account) ? s.applied : 0,
-        );
-      }),
-    ) / 12
-  );
-}
-
-export function projection(inputs, planned, annualMatch = 0) {
-  const { age, end, balance, contribution, growth, inflation, withdraw } =
-    inputs;
-  const series = [balance],
-    rate = (1 + growth / 100) ** (1 / 12);
-  let value = balance;
-  for (let i = 1; i <= (end - age) * 12; i++) {
-    value = value * rate + (contribution ?? planned) + annualMatch / 12;
-    if (i % 12 === 0) series.push(value);
-  }
-  const real = value / (1 + inflation / 100) ** Math.max(0, end - age);
-  return {
-    series,
-    value,
-    real,
-    income: (value * withdraw) / 1200,
-    today: (real * withdraw) / 1200,
-  };
 }
