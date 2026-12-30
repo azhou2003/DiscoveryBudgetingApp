@@ -1,4 +1,4 @@
-import { share } from "./plan.js";
+import { months, share } from "./plan.js";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -19,7 +19,25 @@ const themes = {
 // Prefer distinctive moments. Rotate similarly ranked stories without reshuffling on refresh.
 export function yearWraps(report, year, savings = false) {
   const { periods, actual, totals } = report;
-  if (!actual) return [];
+  const selected = [];
+  const income = savings ? [] : (report.incomeEvents ?? []);
+  if (income.length) {
+    const biggestIncome = income.reduce((best, event) =>
+      event.net > best.net ? event : best,
+    );
+    const month = months[biggestIncome.month];
+    selected.push({
+      kind: "income",
+      icon: "income",
+      title: income.length === 1 ? "A little extra" : "Extra income added up",
+      value: amount(report.extraIncome),
+      detail: income.length === 1
+        ? `${biggestIncome.name} in ${month} was your one-time income this year, after any estimated tax.`
+        : `${income.length} income events boosted your take-home. ${biggestIncome.name} in ${month} was the biggest, at ${amount(biggestIncome.net)} after any estimated tax.`,
+      month: biggestIncome.month,
+    });
+  }
+  if (!actual) return selected;
   const stories = [];
   const add = (kind, score, title, value, detail, month, icon = kind) => {
     stories.push({ kind, score, title, value, detail, month, icon });
@@ -33,7 +51,7 @@ export function yearWraps(report, year, savings = false) {
     add(
       "surprise",
       8 + Math.min(3, ((biggest.actual * 12) / actual) * 10),
-      "Plot twist",
+      "Spontaneous Spend",
       amount(biggest.actual),
       `${biggest.name} in ${month.name} was your biggest off-budget buy of ${year}.`,
       month.index,
@@ -171,7 +189,6 @@ export function yearWraps(report, year, savings = false) {
       `${savings ? "Contributions" : "Expenses"} showed up in ${active.length} of the year’s 12 months.`,
     );
 
-  const selected = [];
   const ranked = stories.sort((a, b) => b.score - a.score);
   while (selected.length < 3) {
     const choices = ranked.filter(

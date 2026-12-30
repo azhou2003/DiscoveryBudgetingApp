@@ -20,6 +20,7 @@ import {
   Flame,
   PiggyBank,
   Trophy,
+  CircleDollarSign,
 } from "lucide-react";
 import { analyze, recordActual, trackedGoals } from "../../lib/actuals";
 import {
@@ -45,7 +46,7 @@ function Difference({ row, contributions }) {
       : "over";
   return (
     <strong className={favorable ? "favorable" : "unfavorable"}>
-      {format(Math.abs(d))} {label}
+      <span className="amount">{format(Math.abs(d))}</span> {label}
     </strong>
   );
 }
@@ -111,7 +112,7 @@ function Entries({ p, change, m, period, contributions }) {
           <div className="between">
             <span className="inline">
               <Sparkles />
-              Spontaneous spending
+              One-time spending
             </span>
             <b>{format(sum(purchases, (s) => s.amount))}</b>
           </div>
@@ -171,12 +172,12 @@ function Entries({ p, change, m, period, contributions }) {
                 <span>
                   {c.name}
                   <small>
-                    Plan {format(c.planned)}
+                    Plan <span className="amount">{format(c.planned)}</span>
                     {c.recorded ? ` · ${c.recorded} entered` : ""}
                   </small>
                 </span>
                 <span>
-                  {format(c.actual)}
+                  <span className="amount">{format(c.actual)}</span>
                   <Difference row={c} contributions={contributions} />
                 </span>
                 <ChevronDown />
@@ -190,7 +191,7 @@ function Entries({ p, change, m, period, contributions }) {
                 {c.lines.map((line) => (
                   <div key={line.index} className="entry-row">
                     <span>{line.name}</span>
-                    <span>{format(line.planned)}</span>
+                    <span className="amount">{format(line.planned)}</span>
                     <Num
                       hideLabel
                       unit=""
@@ -260,7 +261,7 @@ function YearHero({ report, contributions }) {
         </div>
         {help && !contributions && (
           <small>
-            Take-home pay{" "}
+            Take-home pay {report.incomeEvents.length > 0 ? "including one-time income " : ""}
             {report.payrollSpending > 0
               ? `plus ${format(report.payrollSpending)} in payroll expenses `
               : ""}
@@ -272,7 +273,9 @@ function YearHero({ report, contributions }) {
         {!contributions && (
           <div className="between">
             <span>
-              {report.payrollSpending ? "Income for spending" : "Take-home pay"}
+              {report.payrollSpending
+                ? "Income for spending"
+                : report.incomeEvents.length ? "Take-home pay + extra income" : "Take-home pay"}
             </span>
             <b>{format(report.income)}</b>
           </div>
@@ -310,7 +313,7 @@ function Highlights({ report, contributions }) {
           <CalendarDays />
           Monthly average
         </div>
-        <strong>{format(report.actual / 12)}</strong>
+        <strong className="amount">{format(report.actual / 12)}</strong>
         <small>{contributions ? "Saved" : "Spent"} across 12 months</small>
       </section>
       <section>
@@ -324,7 +327,7 @@ function Highlights({ report, contributions }) {
         </div>
         <strong>{equal ? "12 months" : leaders[0].name}</strong>
         <small>
-          {format(peak)}
+          <span className="amount">{format(peak)}</span>
           {leaders.length > 1
             ? ` in ${equal ? "every month" : `${leaders.length} months`}`
             : contributions
@@ -587,9 +590,10 @@ const wrapIcons = {
   milestone: Flag,
   daily: Sun,
   active: CalendarDays,
+  income: CircleDollarSign,
 };
 
-function Wraps({ report, year, contributions, openMonth }) {
+function Wraps({ report, year, contributions, openMonth, openIncomeMonth }) {
   const stories = yearWraps(report, year, contributions);
   if (!stories.length) return null;
   return (
@@ -601,7 +605,9 @@ function Wraps({ report, year, contributions, openMonth }) {
           <Card
             key={kind}
             className="wrap"
-            onClick={month === undefined ? undefined : () => openMonth(month)}
+            onClick={month === undefined ? undefined : () =>
+              (kind === "income" ? openIncomeMonth : openMonth)(month)
+            }
           >
             <span className="wrap-symbol">
               <Icon />
@@ -649,11 +655,16 @@ function GoalReview({ p, calc, plans }) {
           <small>
             {g.category}
             {g.subcategory && ` / ${g.subcategory}`}
-            {!g.deadline && ` · ${format(g.target)} monthly`}
+            {!g.deadline && (
+              <> · <span className="amount">{format(g.target)}</span> monthly</>
+            )}
           </small>
           <small>{goalPeriodLabel(g, owner.year)}</small>
           <strong>
-            {format(actual)} <small>of {format(target)}</small>
+            <span className="amount">{format(actual)}</span>{" "}
+            <small>
+              of <span className="amount">{format(target)}</span>
+            </small>
           </strong>
           <progress
             aria-label={g.name}
@@ -674,7 +685,7 @@ function GoalReview({ p, calc, plans }) {
   );
 }
 
-function YearReport({ report, contributions, openMonth, p, calc, plans }) {
+function YearReport({ report, contributions, openMonth, openIncomeMonth, p, calc, plans }) {
   const year = p.year;
   const categories = report.totals.filter((c) => c.planned || c.actual);
   return (
@@ -692,7 +703,7 @@ function YearReport({ report, contributions, openMonth, p, calc, plans }) {
         <AnnualChart {...{ report, contributions, openMonth }} />
         <CategoryChart {...{ categories, contributions }} />
       </div>
-      <Wraps {...{ report, year, contributions, openMonth }} />
+      <Wraps {...{ report, year, contributions, openMonth, openIncomeMonth }} />
       <GoalReview {...{ p, calc, plans }} />
       <div className="grid report">
         <Breakdown
@@ -722,6 +733,7 @@ export default function Actuals({
   change,
   annual,
   openMonth,
+  openIncomeMonth,
   contributions,
 }) {
   const report = analyze(p, calc, contributions);
@@ -733,7 +745,7 @@ export default function Actuals({
           calc={calc}
           plans={plans}
           key={`${p.year}-${contributions}`}
-          {...{ report, contributions, openMonth }}
+          {...{ report, contributions, openMonth, openIncomeMonth }}
         />
       ) : (
         <Entries

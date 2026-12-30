@@ -48,6 +48,9 @@ function TakeHome({ calc, first, last, setup }) {
       ? months[first]
       : `${months[first]}–${months[last]}`;
   const takeHome = sum(rows, (r) => r.net);
+  const extra = rows.some((r) => r.incomeEvents.length)
+    ? [["One-time income (after estimated tax)", sum(rows, (r) => r.extraNet)]]
+    : [];
   const secondary = setup
     ? takeHome
     : annual
@@ -65,6 +68,7 @@ function TakeHome({ calc, first, last, setup }) {
       calc.auto ? name : `${name} · Excluded`,
       -sum(rows, (r) => r.taxes[i + 3]),
     ]),
+    ...extra,
   ];
 
   return (
@@ -100,7 +104,7 @@ function TakeHome({ calc, first, last, setup }) {
         </summary>
         {!annual && (
           <p className="muted">
-            This period shows its share of the full-year tax estimate.
+            Salary taxes are estimated for the year and shared across pay periods.
           </p>
         )}
         <dl>

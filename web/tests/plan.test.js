@@ -16,6 +16,53 @@ import {
 } from "../lib/plan.js";
 import { encode, decode } from "../lib/backup.js";
 
+test("one-time income uses manual rates and feeds only its month's budget and surplus", () => {
+  const p = create(2027);
+  p.rates = [15, 5, null];
+  p.cats[0].base = { ...p.cats[0].base, unit: "net", amount: 10 };
+  p.cats[1].split = { base: "auto", changes: {} };
+  p.incomeEvents = [
+    { month: 5, name: "Freelance", amount: 500, taxed: true },
+    { month: 5, name: "Gift", amount: 100, taxed: false },
+  ];
+  const saved = decode(encode({ 2027: p }))[2027];
+  assert.deepEqual(saved.incomeEvents, p.incomeEvents);
+  assert.equal(copyYear(saved, 2028).incomeEvents, undefined);
+
+  const { rows } = calculate(saved);
+  const june = rows[5];
+  assert.equal(june.net, 500);
+  assert.equal(june.gross, 0);
+  assert.equal(budgetComparison([june], "gross").income, 600);
+  assert.equal(june.cats[0].total, 50);
+  assert.equal(june.surplusPool, 450);
+  assert.equal(june.cats[1].surplus, 450);
+  assert.equal(june.left, 0);
+  assert.ok(rows.every((r, m) => m === 5 || r.net === 0));
+});
+
+test("automatic one-time income tax follows brackets without reassigning salary tax", () => {
+  const p = create(2026);
+  p.salary.base.amount = 65000;
+  p.state = "NY";
+  p.city = "NYC";
+  const salaryOnly = calculate(p);
+  p.incomeEvents = [
+    { month: 3, name: "Freelance", amount: 2000, taxed: true },
+    { month: 10, name: "Gift", amount: 5000, taxed: false },
+  ];
+  const { rows } = calculate(p);
+  p.salary.base.amount += 2000;
+  const asSalary = calculate(p);
+  const marginalTax = sum(asSalary.totals.slice(0, 3)) -
+    sum(salaryOnly.totals.slice(0, 3));
+  assert.ok(marginalTax > 0);
+  assert.ok(Math.abs(rows[3].extraNet - (2000 - marginalTax)) < 0.001);
+  assert.equal(rows[10].extraNet, 5000);
+  for (const [m, r] of rows.entries())
+    assert.deepEqual(r.taxes, salaryOnly.rows[m].taxes);
+});
+
 test("budget shares separate pre-tax, payroll and direct post-tax retirement contributions", () => {
   const p = create(2028);
   p.salary.base.amount = 120000;

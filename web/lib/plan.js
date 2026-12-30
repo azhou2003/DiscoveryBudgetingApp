@@ -349,6 +349,7 @@ export function copyYear(plan, year) {
     );
   }
   delete next.spends;
+  delete next.incomeEvents;
   next.salary.changes = {};
   for (const c of [
     ...next.cats,
@@ -416,8 +417,11 @@ function limitsFor(p) {
   };
 }
 
+const budgetIncome = (pay, basis) =>
+  basis === "gross" ? pay.gross + (pay.extraGross ?? 0) : pay.net;
+
 export function budgetBase(pay, basis) {
-  return Math.max(0, basis === "gross" ? pay.gross : pay.net);
+  return Math.max(0, budgetIncome(pay, basis));
 }
 
 export function categoryAmount(value, pay) {
@@ -442,7 +446,7 @@ export function budgetComparison(
 ) {
   const income = Math.max(
     0,
-    sum(rows, (r) => r[basis]),
+    sum(rows, (r) => budgetIncome(r, basis)),
   );
   const amounts = rows[0].cats.map((_, i) =>
     sum(rows, (r) => {
@@ -575,42 +579,44 @@ function nyc(wages, status) {
     0.00057 * Math.max(0, x - c)
   );
 }
-function calculatePass(p, targets) {
-  const limits = limitsFor(p);
-  const remaining = { ...limits };
-  const rows = months.map((_, m) => wages(p, m, remaining, targets[m]));
-  const bases = rows[0].bases.map((_, i) => sum(rows, (r) => r.bases[i]));
-  const [fed, state, local, fica] = bases;
+function philadelphiaRate(city, month) {
+  if (city === "Philadelphia") return month < 6 ? 0.0374 : 0.03735;
+  return month < 6 ? 0.0343 : 0.03425;
+}
+
+function incomeTaxes(p, [fed, state, local], philadelphiaTax) {
   const auto = p.year === 2026;
-  const payroll = auto
-    ? tax.fica(fica, p.status)
-    : { socialSecurity: 0, medicare: 0 };
   const city =
     p.city === "None"
       ? 0
       : p.city === "NYC"
         ? nyc(local, p.status)
         : p.city.startsWith("Philadelphia")
-          ? sum(
-              rows,
-              (r, m) =>
-                r.gross *
-                (p.city === "Philadelphia"
-                  ? m < 6
-                    ? 0.0374
-                    : 0.03735
-                  : m < 6
-                    ? 0.0343
-                    : 0.03425),
-            )
+          ? philadelphiaTax
           : null;
-  const taxes = [
+  return [
     auto
       ? tax.federalTax(fed - tax.federal.standardDeduction[p.status], p.status)
       : null,
     auto && p.state ? tax.stateTax(state, p.state, { status: p.status }) : null,
     auto || p.city === "None" ? city : null,
   ];
+}
+
+function calculatePass(p, targets, eventsByMonth, taxableIncome) {
+  const limits = limitsFor(p);
+  const remaining = { ...limits };
+  const rows = months.map((_, m) => wages(p, m, remaining, targets[m]));
+  const bases = rows[0].bases.map((_, i) => sum(rows, (r) => r.bases[i]));
+  const auto = p.year === 2026;
+  const payroll = auto
+    ? tax.fica(bases[3], p.status)
+    : { socialSecurity: 0, medicare: 0 };
+  const isPhiladelphia = p.city.startsWith("Philadelphia");
+  const philadelphiaTax = isPhiladelphia
+    ? sum(rows, (r, m) => r.gross * philadelphiaRate(p.city, m))
+    : 0;
+  const taxes = incomeTaxes(p, bases, philadelphiaTax);
   const modes = taxes.map((t, i) =>
     p.rates[i] !== null ? "Manual" : t === null ? "Excluded" : "Automatic",
   );
@@ -618,12 +624,37 @@ function calculatePass(p, targets) {
     p.rates[i] === null ? (t ?? 0) : (p.rates[i] * bases[i]) / 100,
   );
   totals.push(payroll.socialSecurity, payroll.medicare);
+  // Share the additional annual income tax across taxable events only.
+  // Philadelphia's automatic rate is applied in each event's own month.
+  let extraRate = 0;
+  if (taxableIncome) {
+    const withExtra = incomeTaxes(
+      p,
+      bases.map((base) => base + taxableIncome),
+      philadelphiaTax,
+    );
+    extraRate = sum(taxes, (t, i) => {
+      if (p.rates[i] !== null) return p.rates[i] / 100;
+      return ((withExtra[i] ?? 0) - (t ?? 0)) / taxableIncome;
+    });
+  }
   for (const [m, r] of rows.entries()) {
     r.taxes = totals.map((v, i) => {
       const j = Math.min(i, 3);
       return bases[j] ? (v * r.bases[j]) / bases[j] : 0;
     });
-    r.net = r.gross - r.payroll - sum(r.taxes);
+    const eventRate = extraRate + (
+      auto && isPhiladelphia && p.rates[2] === null
+        ? philadelphiaRate(p.city, m)
+        : 0
+    );
+    r.incomeEvents = eventsByMonth[m].map((event) => ({
+      ...event,
+      net: event.taxed ? event.amount * (1 - eventRate) : event.amount,
+    }));
+    r.extraGross = sum(r.incomeEvents, (event) => event.amount);
+    r.extraNet = sum(r.incomeEvents, (event) => event.net);
+    r.net = r.gross - r.payroll - sum(r.taxes) + r.extraNet;
     r.cats = p.cats.map((c, i) =>
       allocation(c, m, r.entries[i], r, targets[m]),
     );
@@ -667,11 +698,18 @@ function splitSurplus(p, m, pool) {
 
 export function calculate(p) {
   p = separateShares(p);
+  const eventsByMonth = months.map(() => []);
+  (p.incomeEvents ?? []).forEach((event, index) =>
+    eventsByMonth[event.month].push({ ...event, index }),
+  );
+  const taxableIncome = sum(p.incomeEvents ?? [], (event) =>
+    event.taxed ? event.amount : 0,
+  );
   let targets = months.map(() => new Map());
   const pools = months.map(() => ({ input: 0 }));
   // Recalculate payroll, taxes, and budgets together until the split settles.
   for (let pass = 0; pass < 32; pass++) {
-    const result = calculatePass(p, targets);
+    const result = calculatePass(p, targets, eventsByMonth, taxableIncome);
     let changed = false;
     const next = result.rows.map((r, m) => {
       const split = splitSurplus(p, m, r.surplusPool);
@@ -695,7 +733,10 @@ export function calculate(p) {
       if (slope > 0.5 && slope < 1 && pass < 24) {
         nextPool = Math.max(
           0,
-          Math.min(r.gross, input + (r.surplusPool - input) / (1 - slope)),
+          Math.min(
+            r.gross + r.extraGross,
+            input + (r.surplusPool - input) / (1 - slope),
+          ),
         );
       }
       pools[m] = { input: nextPool, previous: input, output: r.surplusPool };

@@ -8,7 +8,7 @@ export default function SpendEditor({ existing, month, save, close }) {
   const [amount, setAmount] = useState(existing?.amount ?? null);
   const cents = Math.round(amount * 100);
   return (
-    <Modal title="Spontaneous spend" close={close}>
+    <Modal title={existing ? "Edit spend" : "Add spend"} close={close}>
       <p>
         Recorded once in {months[month]} as unplanned spending. You can go over
         budget.
