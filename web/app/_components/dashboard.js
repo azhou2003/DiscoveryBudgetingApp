@@ -27,6 +27,7 @@ import {
   exactMoney,
   sum,
   row,
+  budgetBalance,
   budgetComparison,
   share,
   availableCategories,
@@ -62,6 +63,12 @@ const icons = {
   Entertainment: Music,
   Education: GraduationCap,
 };
+
+function budgetStatus(left) {
+  if (left < 0) return "Over budget";
+  if (left > 0) return "Left to budget";
+  return "On budget";
+}
 function SplitEditor({ plan, m, annual, save, close }) {
   const [cats, stage] = useState(plan.cats);
   const destinations = cats.flatMap((c, i) =>
@@ -370,7 +377,7 @@ export function Budget({
         : "gross pay";
   const net = sum(rows, (r) => r.net),
     allocated = sum(rows, (r) => r.allocated),
-    left = net - allocated;
+    left = budgetBalance(rows);
   const cats = p.cats.map((c, i) => ({
     ...c,
     total: comparison.amounts[i],
@@ -396,8 +403,8 @@ export function Budget({
     <>
       <div className={setup ? "balance" : "balance budget-banner"}>
         <div>
-          <span>{left < -0.005 ? "Over budget" : "Left to budget"}</span>
-          <div className="big">{money(Math.abs(left))}</div>
+          <span>{budgetStatus(left)}</span>
+          <div className="big">{exactMoney(Math.abs(left))}</div>
         </div>
         <div className={setup ? undefined : "banner-figures"}>
           <div className="between">
@@ -425,25 +432,27 @@ export function Budget({
         </p>
       )}
       <LimitNotice calc={calc} month={annual ? -1 : m} />
-      {left < -0.005 && (
+      {left < 0 && (
         <p className="warn">
           {annual ? p.year : months[m]} allocations exceed available pay by{" "}
-          {money(-left)}.
+          {exactMoney(-left)}.
         </p>
       )}
       {annual && (
         <div className="year">
-          {calc.rows.map((r, i) => (
-            <button
-              key={i}
-              onClick={() => setMonth(i)}
-              className={r.left < -0.005 ? "warn" : ""}
-            >
-              {months[i].slice(0, 3)}
-              <b>{money(r.left)}</b>
-              {r.left < -0.005 && <small>Over budget</small>}
-            </button>
-          ))}
+          {calc.rows.map((r, i) => {
+            const balance = budgetBalance([r]);
+            return (
+              <button
+                key={i}
+                onClick={() => setMonth(i)}
+                className={balance < 0 ? "month-over-budget" : "month-within-budget"}
+              >
+                {months[i].slice(0, 3)}
+                <b>{exactMoney(balance)}</b>
+              </button>
+            );
+          })}
         </div>
       )}
       <div className="totals">
@@ -474,7 +483,7 @@ export function Budget({
             Income
           </button>
         )}
-        {!annual && !setup && (
+        {!setup && (
           <button
             className="one-time-button"
             onClick={() => setSpend({ month: m })}
@@ -615,6 +624,7 @@ export function Budget({
       {spend && (
         <SpendEditor
           month={spend.month}
+          chooseMonth={annual}
           existing={spend.index === undefined ? null : spend}
           save={saveSpend}
           close={() => setSpend(null)}

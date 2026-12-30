@@ -31,6 +31,7 @@ export const groups = {
 };
 export const sum = (items, fn = (x) => x) =>
   items.reduce((a, x, i) => a + fn(x, i), 0);
+const cents = (amount) => Math.round(amount * 100) || 0;
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -430,6 +431,11 @@ export function categoryAmount(value, pay) {
   return monthly(value);
 }
 
+export function budgetBalance(rows) {
+  // Sub-cent differences from splits should not add up to an annual overage.
+  return sum(rows, (r) => cents(r.left)) / 100;
+}
+
 export function share(amount, base) {
   if (base <= 0) return "—";
   const percent = (100 * amount) / base;
@@ -448,9 +454,8 @@ export function budgetComparison(
     0,
     sum(rows, (r) => budgetIncome(r, basis)),
   );
-  const amounts = rows[0].cats.map((_, i) =>
-    sum(rows, (r) => {
-      const c = r.cats[i];
+  const monthlyAmounts = rows.map((r) =>
+    r.cats.map((c) => {
       if (basis === "gross") return c.total;
       return Math.max(
         0,
@@ -458,9 +463,19 @@ export function budgetComparison(
       );
     }),
   );
+  const amounts = monthlyAmounts[0].map((_, i) =>
+    sum(monthlyAmounts, (values) => values[i]),
+  );
   const values = [...amounts, ...purchases.map((s) => s.amount)];
   const allocated = sum(values);
-  const over = allocated - income > 0.005;
+  const balance = sum(rows, (r, i) => {
+    const spent = sum(
+      purchases.filter((s) => s.month === r.month),
+      (s) => s.amount,
+    );
+    return cents(budgetIncome(r, basis) - sum(monthlyAmounts[i]) - spent);
+  });
+  const over = allocated > 0 && balance < 0;
   const base = Math.max(income, allocated);
   // Apportion tenths together so independent rounding can't push the sum over 100%.
   const exact = values.map((v) => (base ? (1000 * v) / base : 0));
@@ -639,6 +654,7 @@ function calculatePass(p, targets, eventsByMonth, taxableIncome) {
     });
   }
   for (const [m, r] of rows.entries()) {
+    r.month = m;
     r.taxes = totals.map((v, i) => {
       const j = Math.min(i, 3);
       return bases[j] ? (v * r.bases[j]) / bases[j] : 0;
