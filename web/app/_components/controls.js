@@ -923,7 +923,10 @@ function GoalCard({ entry, year, month, onEdit }) {
       {total !== undefined ? (
         <>
           <strong>
-            {exactMoney(total)} <small>of {exactMoney(g.target)}</small>
+            <span className="amount">{exactMoney(total)}</span>{" "}
+            <small>
+              of <span className="amount">{exactMoney(g.target)}</span>
+            </small>
           </strong>
           <progress
             aria-label={`${g.name} progress`}
@@ -934,7 +937,8 @@ function GoalCard({ entry, year, month, onEdit }) {
         </>
       ) : (
         <strong>
-          {exactMoney(g.target)} <small>{g.deadline ? "target" : "per month"}</small>
+          <span className="amount">{exactMoney(g.target)}</span>{" "}
+          <small>{g.deadline ? "target" : "per month"}</small>
         </strong>
       )}
       {status && <small className="muted">{status}</small>}

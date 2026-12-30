@@ -576,6 +576,11 @@ export default function Page() {
                 setBudgetView("Actuals");
                 window.scrollTo(0, 0);
               }}
+              openIncomeMonth={(i) => {
+                select(i);
+                setBudgetView("Plan");
+                window.scrollTo(0, 0);
+              }}
             />
           ) : view === 0 ? (
             <Budget {...props} annual={month === -1} setMonth={select} />

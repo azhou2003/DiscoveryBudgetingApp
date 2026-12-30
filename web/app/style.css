@@ -448,9 +448,19 @@ dialog {
 .banner-figures {
   align-self: stretch;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   border-inline-start: 1px solid #dcebdd40;
   padding-inline-start: clamp(16px, 3vw, 32px);
+}
+.banner-figures > .between {
+  align-items: baseline;
+}
+.balance .between > b,
+.banner-figures > .between > :last-child {
+  flex-shrink: 0;
+  max-width: 100%;
+  text-align: end;
 }
 .balance span {
   color: #dcebdd;
@@ -460,8 +470,33 @@ dialog {
 }
 .big {
   font-size: clamp(46px, 6vw, 72px);
+  line-height: 1.2;
   color: var(--gold);
-  overflow-wrap: anywhere;
+}
+.amount,
+.big,
+.balance .between > b,
+.banner-figures > .between > b,
+.year button > b,
+.tile b,
+.income-form dd,
+.purchase-list b,
+.mix-list b,
+.wrap strong,
+.report-row .row-amount {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.big,
+.year button > b,
+.tile b,
+.income-estimate-figures dd,
+.goal-result strong,
+.year-stats strong.amount,
+.wrap strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto hidden;
 }
 progress {
   width: 100%;
@@ -527,6 +562,7 @@ progress::-webkit-progress-value {
 }
 .tile b {
   font-size: 32px;
+  line-height: 1.2;
 }
 .tile .between {
   margin-bottom: 16px;
@@ -1044,10 +1080,9 @@ summary,
   border-inline-start: 1px solid var(--line);
 }
 .income-estimate-figures dd {
-  font: normal clamp(24px, 4vw, 34px)/1.12 Georgia, serif;
+  font: normal clamp(24px, 4vw, 34px)/1.2 Georgia, serif;
   letter-spacing: -0.03em;
   text-align: start;
-  overflow-wrap: anywhere;
 }
 .income-card {
   background: #fffef9;
@@ -1612,7 +1647,7 @@ summary,
   padding: 16px 20px;
 }
 .entry-row {
-  grid-template-columns: minmax(0, 1fr) minmax(62px, 20%) minmax(114px, 26%);
+  grid-template-columns: minmax(0, 1fr) minmax(62px, max-content) minmax(114px, 26%);
   font-size: 13px;
 }
 .entry-row .input {
@@ -1695,7 +1730,7 @@ summary,
   font-weight: 600;
   font-size: 15px;
 }
-.hero-figures span {
+.hero-figures .between > span {
   color: var(--mint);
 }
 .year-stats,
@@ -1931,7 +1966,7 @@ summary,
 .wrap strong {
   color: var(--accent);
   font:
-    clamp(32px, 3.5vw, 44px) / 1.05 Georgia,
+    clamp(32px, 3.5vw, 44px) / 1.2 Georgia,
     serif;
   letter-spacing: -0.04em;
 }
@@ -2204,10 +2239,12 @@ button.report-row {
     padding: 12px 4px;
   }
   .report-row {
-    grid-template-columns: minmax(0, 1fr) 20% minmax(0, 1fr);
+    grid-template-columns:
+      minmax(min-content, 1fr) minmax(0, 0.45fr) minmax(min-content, 1fr);
   }
   button.report-row {
-    grid-template-columns: minmax(0, 1fr) 16% minmax(0, 1fr) 18px;
+    grid-template-columns:
+      minmax(min-content, 1fr) minmax(0, 0.35fr) minmax(min-content, 1fr) 18px;
   }
 }
 .template-options {
@@ -2382,6 +2419,9 @@ button.report-row {
 .category-actions h2 {
   margin-right: auto;
 }
+.category-actions > button {
+  padding: 12px 13px;
+}
 .one-time-button,
 .tile.one-time-tile {
   background: #fbe6bf;
@@ -2390,6 +2430,19 @@ button.report-row {
 .one-time-button:enabled:hover,
 .tile.one-time-tile:enabled:hover {
   background: #f6d398;
+}
+.income-event-button,
+.tile.income-event-tile {
+  background: #bfe5cc;
+  color: #214b37;
+}
+.income-event-button:enabled:hover,
+.tile.income-event-tile:enabled:hover {
+  background: #addbbd;
+}
+.income-event-form {
+  display: grid;
+  gap: 12px;
 }
 .tile.surplus-card {
   background: #e1eeef;
@@ -2462,7 +2515,7 @@ button.report-row {
   .category-actions h2 {
     width: 100%;
   }
-  .category-actions button {
+  .category-actions > button {
     padding: 10px;
     font-size: 13px;
   }

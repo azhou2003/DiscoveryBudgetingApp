@@ -41,6 +41,25 @@ test("empty years and flat budgets never invent a unique peak", () => {
   );
 });
 
+test("one-time income changes the annual balance and gets a card even without spending", () => {
+  const p = create(2027);
+  p.rates = [25, null, null];
+  p.incomeEvents = [
+    { month: 0, name: "Gift", amount: 70, taxed: false },
+    { month: 4, name: "Bonus", amount: 200, taxed: true },
+  ];
+  const report = analyze(p, calculate(p));
+  assert.equal(report.actual, 0);
+  assert.equal(report.incomeBalance, 220);
+  const cards = yearWraps(report, p.year);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].kind, "income");
+  assert.equal(cards[0].value, "$220");
+  assert.equal(cards[0].month, 4);
+  assert.match(cards[0].detail, /2 income events.*Bonus in May/);
+  assert.deepEqual(review(p, true), []);
+});
+
 test("savings wraps use contributions, independently of purchases", () => {
   const p = create(2026);
   p.spends = [{ month: 3, name: "Piano", amount: 2500 }];

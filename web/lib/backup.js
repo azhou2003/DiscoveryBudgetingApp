@@ -102,6 +102,16 @@ const schemas = {
         }),
       )
       .optional(),
+    incomeEvents: z
+      .array(
+        z.strictObject({
+          month: z.int().min(0).max(11),
+          name,
+          amount: amount.positive(),
+          taxed: z.boolean(),
+        }),
+      )
+      .optional(),
     removed: z
       .array(
         z

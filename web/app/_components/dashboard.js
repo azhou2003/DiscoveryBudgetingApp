@@ -19,10 +19,12 @@ import {
   Split,
   CircleHelp,
   X,
+  CircleDollarSign,
 } from "lucide-react";
 import {
   months,
   money,
+  exactMoney,
   sum,
   row,
   budgetComparison,
@@ -45,6 +47,7 @@ import {
   Scope,
 } from "./controls";
 import SpendEditor from "./spend-editor";
+import IncomeEditor from "./income-editor";
 
 const icons = {
   Housing: House,
@@ -334,6 +337,7 @@ export function Budget({
   const [kind, setKind] = useState("Spending");
   const [basis, setBasis] = useState("net");
   const [spend, setSpend] = useState(null);
+  const [income, setIncome] = useState(null);
   const oneTime = (p.spends ?? [])
     .map((s, i) => ({ ...s, index: i }))
     .filter((s) => annual || s.month === m);
@@ -345,14 +349,25 @@ export function Budget({
     change({ spends });
     setSpend(null);
   }
+  function saveIncome(value) {
+    const incomeEvents = [...(p.incomeEvents ?? [])];
+    if (!value) incomeEvents.splice(income.index, 1);
+    else if (income.index === undefined) incomeEvents.push(value);
+    else incomeEvents[income.index] = value;
+    change({ incomeEvents });
+    setIncome(null);
+  }
   const rows = annual ? calc.rows : [calc.rows[m]];
+  const incomeEvents = rows.flatMap((r) => r.incomeEvents);
   const oneTimeTotal = sum(rows, (r) => r.spentOnce);
   const comparison = budgetComparison(rows, basis, oneTime);
   const basisLabel = comparison.over
     ? "allocated total"
     : basis === "net"
       ? "take-home pay"
-      : "gross pay";
+      : incomeEvents.length
+        ? "gross income"
+        : "gross pay";
   const net = sum(rows, (r) => r.net),
     allocated = sum(rows, (r) => r.allocated),
     left = net - allocated;
@@ -386,7 +401,9 @@ export function Budget({
         </div>
         <div className={setup ? undefined : "banner-figures"}>
           <div className="between">
-            <span>Take-home pay</span>
+            <span>
+              {incomeEvents.length ? "Take-home pay + extra income" : "Take-home pay"}
+            </span>
             <b>{money(net)}</b>
           </div>
           <div className="between">
@@ -447,13 +464,23 @@ export function Budget({
       </div>
       <div className="between category-actions">
         <h2>Categories</h2>
+        {!setup && (
+          <button
+            className="income-event-button"
+            aria-label="Add income"
+            onClick={() => setIncome({ month: m })}
+          >
+            <Plus aria-hidden="true" />
+            Income
+          </button>
+        )}
         {!annual && !setup && (
           <button
             className="one-time-button"
             onClick={() => setSpend({ month: m })}
           >
             <Plus aria-hidden="true" />
-            Spontaneous spend
+            Spend
           </button>
         )}
         <button className="soft" onClick={() => set("new")}>
@@ -497,6 +524,28 @@ export function Budget({
               : "Set up allocations"}
           </small>
         </button>
+        {incomeEvents.map((event) => (
+          <button
+            key={`income-${event.index}`}
+            className="tile income-event-tile"
+            onClick={() => setIncome(event)}
+          >
+            <span className="between">
+              <CircleDollarSign />
+              <ArrowUpRight />
+            </span>
+            <span>{event.name}</span>
+            <b>{exactMoney(event.net)}</b>
+            <small>
+              {event.taxed ? "Taxed" : "Untaxed"} income · {months[event.month]}
+            </small>
+            {event.taxed && (
+              <small>
+                <span className="amount">{exactMoney(event.amount)}</span> before tax
+              </small>
+            )}
+          </button>
+        ))}
         {oneTime.map((s, i) => (
           <button
             key={`once-${s.index}`}
@@ -569,6 +618,14 @@ export function Budget({
           existing={spend.index === undefined ? null : spend}
           save={saveSpend}
           close={() => setSpend(null)}
+        />
+      )}
+      {income && (
+        <IncomeEditor
+          month={income.month}
+          existing={income.index === undefined ? null : income}
+          save={saveIncome}
+          close={() => setIncome(null)}
         />
       )}
       {!cats.length && (

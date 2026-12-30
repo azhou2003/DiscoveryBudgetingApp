@@ -150,6 +150,8 @@ export function analyze(plan, calc, contributions = false) {
     });
   const report = { ...summarize(periods), periods, totals };
   if (!contributions) {
+    report.incomeEvents = calc.rows.flatMap((row) => row.incomeEvents);
+    report.extraIncome = round(sum(report.incomeEvents, (event) => event.net));
     // Add back payroll expenses before subtracting actual spending so those
     // expenses are counted only once.
     report.takeHome = round(sum(calc.rows, (row) => row.net));
