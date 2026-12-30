@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   create,
   calculate,
+  budgetBalance,
+  budgetComparison,
   copyYear,
   update,
   sum,
@@ -114,6 +116,24 @@ test("automatic shares divide only the remainder and manual overrides can leave 
   assert.equal(rows[1].left, 1500);
   assert.equal(rows[2].left, 0);
   assert.equal(rows[2].cats[3].total, 2400);
+});
+
+test("annual balances ignore sub-cent surplus rounding but preserve real overages", () => {
+  const p = example();
+  p.salary.base.amount = 60000.07;
+  p.spends = [];
+  p.cats[5] = remainder(p.cats[5]);
+  const { rows } = calculate(p);
+  assert.ok(sum(rows, (row) => row.net - row.allocated) < -0.04);
+  assert.ok(rows.every((row) => budgetBalance([row]) === 0));
+  assert.equal(budgetBalance(rows), 0);
+  assert.equal(budgetComparison(rows, "net").over, false);
+
+  p.spends.push({ month: 0, name: "Repair", amount: 3000.06 });
+  const over = calculate(p).rows;
+  assert.equal(budgetBalance([over[0]]), -0.05);
+  assert.equal(budgetBalance(over), -0.05);
+  assert.equal(budgetComparison(over, "net").over, true);
 });
 
 test("payroll surplus honors annual caps and doesn't double count deductions", () => {

@@ -544,6 +544,20 @@ progress::-webkit-progress-value {
   flex-direction: column;
   border: 1px solid var(--line);
   gap: 0;
+  padding-inline: 6px;
+}
+.year .month-within-budget {
+  background: var(--mint);
+}
+.year .month-within-budget:enabled:hover {
+  background: #cbdfcd;
+}
+.year .month-over-budget {
+  background: #fbe6bf;
+  color: #593a16;
+}
+.year .month-over-budget:enabled:hover {
+  background: #f6d398;
 }
 .tile {
   background: var(--mint);
