@@ -387,14 +387,17 @@ export function Budget({
   const kinds = ["Spending", "Retirement", "Savings"];
   const choices = availableCategories(p);
   function add(category) {
+    const isNew = !p.removed?.some(
+      (entry) => entry.category.name === category.name,
+    );
     change(addCategory(p, category));
-    set(cats.length);
+    set({ index: cats.length, isNew });
     rename("");
     setKind("Spending");
   }
   function save(cat) {
     change({
-      cats: p.cats.map((c, i) => (i === edit ? cat : c)),
+      cats: p.cats.map((c, i) => (i === edit.index ? cat : c)),
     });
     set(null);
     rename("");
@@ -576,7 +579,11 @@ export function Budget({
         {cats.map((c, i) => {
           const Icon = icons[c.name] ?? Wallet;
           return (
-            <button className="tile" key={c.name} onClick={() => set(i)}>
+            <button
+              className="tile"
+              key={c.name}
+              onClick={() => set({ index: i })}
+            >
               <span className="between">
                 <Icon />
                 <ArrowUpRight />
@@ -643,14 +650,16 @@ export function Budget({
           Select + Category to restore a template or create your own.
         </p>
       )}
-      {typeof edit === "number" && (
+      {edit?.index !== undefined && (
         <Category
-          original={p.cats[edit]}
+          original={p.cats[edit.index]}
           plan={p}
           m={m}
+          isNew={edit.isNew}
+          setup={setup}
           save={save}
           remove={() => {
-            change(removeCategory(p, edit));
+            change(removeCategory(p, edit.index));
             set(null);
           }}
           close={() => set(null)}

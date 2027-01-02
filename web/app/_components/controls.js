@@ -617,11 +617,22 @@ function PostTaxShare({ row, index, month }) {
     </p>
   );
 }
-export function Category({ original, plan, m, save, close, remove }) {
+export function Category({
+  original,
+  plan,
+  m,
+  isNew,
+  setup,
+  save,
+  close,
+  remove,
+}) {
   const [cat, set] = useState(original);
-  const [range, setRange] = useState(
-    [original, ...original.items].some((s) => s.changes[m]) ? [m, m] : [-1, -1],
-  );
+  const newBudgetRange = setup ? [-1, -1] : [m, months.length - 1];
+  const [selectedRange, setRange] = useState(isNew ? newBudgetRange : null);
+  const range =
+    selectedRange ??
+    ([original, ...original.items].some((s) => s.changes[m]) ? [m, m] : [-1, -1]);
   const [name, rename] = useState("");
   const [confirming, confirm] = useState(false);
   const [help, showHelp] = useState(false);
@@ -641,6 +652,13 @@ export function Category({ original, plan, m, save, close, remove }) {
   const { total } = preview.rows[month].cats[index];
   const itemized = cat.items.some((s) => isItemized(at(s, range[0])));
   const accounts = [...new Set(cat.items.map(accountType).filter(Boolean))];
+  function addSubcategory(item) {
+    if (!cat.removed?.some((s) => s.name === item.name))
+      setRange((previous) => previous ?? newBudgetRange);
+    set(addItem(cat, item));
+    rename("");
+    showAdd(false);
+  }
   return (
     <Modal
       title={cat.name}
@@ -695,8 +713,9 @@ export function Category({ original, plan, m, save, close, remove }) {
           </p>
           <p>
             <b>Subcategories</b> add up to the budget. Clear all amounts to
-            enter a category budget directly. Additions and removals apply to
-            all of {plan.year} when saved. Restore items with Add.
+            enter a category budget directly. Subcategories appear in every
+            month, and their amounts follow the selected range. Restore removed
+            items with Add.
           </p>
           <p>
             To pay a subcategory through your paycheck, link it under Payroll
@@ -767,10 +786,7 @@ export function Category({ original, plan, m, save, close, remove }) {
                   <button
                     key={s.name}
                     className="soft"
-                    onClick={() => {
-                      set(addItem(cat, s));
-                      showAdd(false);
-                    }}
+                    onClick={() => addSubcategory(s)}
                   >
                     <Plus />
                     {s.name}
@@ -793,17 +809,12 @@ export function Category({ original, plan, m, save, close, remove }) {
               disabled={
                 !name.trim() || hasName([...cat.items, ...choices], name)
               }
-              onClick={() => {
-                set(addItem(cat, row(name.trim())));
-                rename("");
-                showAdd(false);
-              }}
+              onClick={() => addSubcategory(row(name.trim()))}
             >
               <Plus />
               Add
             </button>
           </div>
-          <small>Subcategory changes apply to all of {plan.year}.</small>
         </div>
       )}
       {cat.items.map((item, i) => (
